@@ -1,0 +1,38 @@
+{
+  "name": "catholic-rosary",
+  "author": "Catholic Rosary App",
+  "version": "1.0.0",
+  "keywords": ["pebble-app"],
+  "private": true,
+  "dependencies": {
+    "@rebble/clay": "^1.0.8"
+  },
+  "pebble": {
+    "displayName": "Catholic Rosary",
+    "uuid": "720b43b5-5c1a-47e1-aa12-2dbb0db53504",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": ["aplite", "basalt", "chalk", "diorite", "emery", "gabbro"],
+    "watchapp": {
+      "watchface": false
+    },
+    "capabilities": ["configurable"],
+    "messageKeys": [
+      "SettingLanguage",
+      "SettingAutoAdvance",
+      "SettingTheme",
+      "SettingFatimaIncluded",
+      "SettingVibration",
+      "LangList",
+      "PackRequest",
+      "PackHeader",
+      "PackChunk",
+      "PackAck",
+      "PackNack",
+      "ReadingsRequest",
+      "ReadingsTitle",
+      "ReadingsText"
+    ],
+    "resources": { "media": [] }
+  }
+}

@@ -1,0 +1,169 @@
+{
+  "metadata": {
+    "language_code": "en-trad",
+    "language_name": "English (Traditional)",
+    "version": 1
+  },
+  "ui": {
+    "introduction":       "Introduction",
+    "conclusion":         "Conclusion",
+    "pause_reflection":   "Pause for reflection",
+    "resume":             "Resume",
+    "today_mystery":      "Today's Mystery",
+    "rosary":             "Rosary",
+    "prayer_drawer":      "Prayer Drawer",
+    "all_rosary_prayers": "All Rosary prayers",
+    "days": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+  },
+  "mysteries": {
+    "joyful": {
+      "name":  "Joyful Mysteries",
+      "short": "Joyful",
+      "mysteries": [
+        {
+          "name":  "The Annunciation",
+          "intro": "In the sixth month the angel Gabriel was sent from God unto a city of Galilee, named Nazareth, to a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name was Mary. And the angel came in unto her, and said, \"Hail, thou that art highly favoured, the Lord is with thee.\"\n— Lk 1:26-28"
+        },
+        {
+          "name":  "The Visitation",
+          "intro": "When Elisabeth heard the salutation of Mary, the babe leaped in her womb; and Elisabeth was filled with the Holy Ghost: And she spake out with a loud voice, and said, \"Blessed art thou among women, and blessed is the fruit of thy womb.\"\n— Lk 1:41-42"
+        },
+        {
+          "name":  "The Nativity",
+          "intro": "So it was, that, while they were there, the days were accomplished that she should be delivered. And she brought forth her firstborn son, and wrapped him in swaddling clothes, and laid him in a manger; because there was no room for them in the inn.\n— Lk 2:6-7"
+        },
+        {
+          "name":  "The Presentation in the Temple",
+          "intro": "When the days of her purification according to the law of Moses were accomplished, they brought him to Jerusalem, to present him to the Lord. Then took he him up in his arms, and blessed God, and said, Lord, now lettest thou thy servant depart in peace, according to thy word: For mine eyes have seen thy salvation.\n— Lk 2:22,28-30"
+        },
+        {
+          "name":  "The Finding of Jesus in the Temple",
+          "intro": "After three days they found him in the temple, sitting in the midst of the doctors, both hearing them, and asking them questions. And all that heard him were astonished at his understanding and answers.\n— Lk 2:46-47"
+        }
+      ]
+    },
+    "sorrowful": {
+      "name":  "Sorrowful Mysteries",
+      "short": "Sorrowful",
+      "mysteries": [
+        {
+          "name":  "The Agony in the Garden",
+          "intro": "Father, if thou be willing, remove this cup from me: nevertheless not my will, but thine, be done. And there appeared an angel unto him from heaven, strengthening him. And being in an agony he prayed more earnestly: and his sweat was as it were great drops of blood falling down to the ground.\n— Lk 22:42-44"
+        },
+        {
+          "name":  "The Scourging at the Pillar",
+          "intro": "Then Pilate therefore took Jesus, and scourged him.\n— Jn 19:1\n\nBut he was wounded for our transgressions, he was bruised for our iniquities: the chastisement of our peace was upon him; and with his stripes we are healed.\n— Is 53:5"
+        },
+        {
+          "name":  "The Crowning with Thorns",
+          "intro": "And they stripped him, and put on him a scarlet robe. And when they had platted a crown of thorns, they put it upon his head, and a reed in his right hand: and they bowed the knee before him, and mocked him, saying, Hail, King of the Jews!\n— Mt 27:28-29"
+        },
+        {
+          "name":  "The Carrying of the Cross",
+          "intro": "And he bearing his cross went forth into a place called the place of a skull, which is called in the Hebrew Golgotha.\n— Jn 19:17\n\nIf any man will come after me, let him deny himself, and take up his cross daily, and follow me.\n— Lk 9:23"
+        },
+        {
+          "name":  "The Crucifixion",
+          "intro": "After this, Jesus knowing that all things were now accomplished, that the scripture might be fulfilled, saith, I thirst. Now there was set a vessel full of vinegar: and they filled a spunge with vinegar, and put it upon hyssop, and put it to his mouth. When Jesus therefore had received the vinegar, he said, It is finished: and he bowed his head, and gave up the ghost.\n— Jn 19:28-30"
+        }
+      ]
+    },
+    "glorious": {
+      "name":  "Glorious Mysteries",
+      "short": "Glorious",
+      "mysteries": [
+        {
+          "name":  "The Resurrection",
+          "intro": "And entering into the sepulchre, they saw a young man sitting on the right side, clothed in a long white garment; and they were affrighted. And he saith unto them, Be not affrighted: Ye seek Jesus of Nazareth, which was crucified: he is risen; he is not here: behold the place where they laid him.\n— Mk 16:5-6"
+        },
+        {
+          "name":  "The Ascension",
+          "intro": "And when he had spoken these things, while they beheld, he was taken up; and a cloud received him out of their sight. And while they looked stedfastly toward heaven as he went up, behold, two men stood by them in white apparel; Which also said, Ye men of Galilee, why stand ye gazing up into heaven? this same Jesus, which is taken up from you into heaven, shall so come in like manner as ye have seen him go into heaven.\n— Acts 1:9-11"
+        },
+        {
+          "name":  "The Descent of the Holy Spirit",
+          "intro": "And when the day of Pentecost was fully come, they were all with one accord in one place. And suddenly there came a sound from heaven as of a rushing mighty wind, and it filled all the house where they were sitting. And there appeared unto them cloven tongues like as of fire, and it sat upon each of them. And they were all filled with the Holy Ghost.\n— Acts 2:1-4"
+        },
+        {
+          "name":  "The Assumption of Mary",
+          "intro": "And there appeared a great wonder in heaven; a woman clothed with the sun, and the moon under her feet, and upon her head a crown of twelve stars.\n— Rev 12:1\n\nFor he hath regarded the low estate of his handmaiden: for, behold, from henceforth all generations shall call me blessed.\n— Lk 1:48"
+        },
+        {
+          "name":  "The Coronation of Mary",
+          "intro": "And there appeared a great wonder in heaven; a woman clothed with the sun, and the moon under her feet, and upon her head a crown of twelve stars.\n— Rev 12:1\n\nFor thou art the glory of Jerusalem, thou art the joy of Israel, thou art the honour of our people.\n— Jdt 15:9"
+        }
+      ]
+    },
+    "luminous": {
+      "name":  "Luminous Mysteries",
+      "short": "Luminous",
+      "mysteries": [
+        {
+          "name":  "The Baptism of Jesus",
+          "intro": "And Jesus, when he was baptized, went up straightway out of the water: and, lo, the heavens were opened unto him, and he saw the Spirit of God descending like a dove, and lighting upon him: And lo a voice from heaven, saying, This is my beloved Son, in whom I am well pleased.\n— Mt 3:16-17"
+        },
+        {
+          "name":  "The Wedding at Cana",
+          "intro": "And when they wanted wine, the mother of Jesus saith unto him, They have no wine. Jesus saith unto her, Woman, what have I to do with thee? mine hour is not yet come. His mother saith unto the servants, Whatsoever he saith unto you, do it.\n— Jn 2:3-5"
+        },
+        {
+          "name":  "The Proclamation of the Kingdom",
+          "intro": "The time is fulfilled, and the kingdom of God is at hand: repent ye, and believe the gospel.\n— Mk 1:15\n\nBlessed are the poor in spirit: for theirs is the kingdom of heaven.\n— Mt 5:3"
+        },
+        {
+          "name":  "The Transfiguration",
+          "intro": "And after six days Jesus taketh Peter, James, and John his brother, and bringeth them up into an high mountain apart, And was transfigured before them: and his face did shine as the sun, and his raiment was white as the light. And a bright cloud overshadowed them: and behold a voice out of the cloud, which said, This is my beloved Son, in whom I am well pleased; hear ye him.\n— Mt 17:1-2,5"
+        },
+        {
+          "name":  "The Institution of the Eucharist",
+          "intro": "And he took bread, and gave thanks, and brake it, and gave unto them, saying, This is my body which is given for you: this do in remembrance of me. Likewise also the cup after supper, saying, This cup is the new testament in my blood, which is shed for you.\n— Lk 22:19-20"
+        }
+      ]
+    }
+  },
+  "prayers": {
+    "sign_of_cross": {
+      "title": "Sign of the Cross",
+      "text":  "In the name of the Father, and of the Son, and of the Holy Spirit. Amen."
+    },
+    "opening_invocation": {
+      "title": "O God, Come to My Aid",
+      "text":  "O God, come to my aid; O Lord, make haste to help me.\nGlory be to the Father, and to the Son, and to the Holy Spirit, as it was in the beginning, is now, and ever shall be, world without end. Amen."
+    },
+    "glory_be": {
+      "title": "Glory Be",
+      "text":  "Glory be to the Father, and to the Son, and to the Holy Spirit. As it was in the beginning, is now, and ever shall be, world without end. Amen."
+    },
+    "our_father": {
+      "title": "Our Father",
+      "text":  "Our Father, Who art in heaven, hallowed be Thy name; Thy kingdom come; Thy will be done on earth as it is in heaven. Give us this day our daily bread; and forgive us our trespasses, as we forgive those who trespass against us. And lead us not into temptation; but deliver us from evil. Amen."
+    },
+    "hail_mary": {
+      "title": "Hail Mary",
+      "text":  "Hail, Mary, full of grace; the Lord is with thee; blessed art thou among women, and blessed is the fruit of thy womb, Jesus. Holy Mary, Mother of God, pray for us sinners, now and at the hour of our death. Amen."
+    },
+    "fatima": {
+      "title": "Fatima Prayer",
+      "text":  "O my Jesus, forgive us our sins, save us from the fires of hell, and lead all souls to heaven, especially those most in need of Thy mercy."
+    },
+    "hail_holy_queen": {
+      "title": "Hail Holy Queen",
+      "text":  "Hail, holy Queen, Mother of mercy, our life, our sweetness and our hope. To thee do we cry, poor banished children of Eve. To thee do we send up our sighs, mourning and weeping in this valley of tears. Turn then, most gracious advocate, thine eyes of mercy toward us; and after this our exile, show unto us the blessed fruit of thy womb, Jesus. O clement, O loving, O sweet Virgin Mary. Pray for us, O holy Mother of God. That we may be made worthy of the promises of Christ."
+    },
+    "closing_dialogue": {
+      "title": "Closing Dialogue",
+      "text":  "V. Pray for us, O holy Mother of God.\nR. That we may be made worthy of the promises of Christ.\n\nLet us pray: O God, whose Only Begotten Son, by his life, Death, and Resurrection, has purchased for us the rewards of eternal life, grant, we beseech thee, that while meditating on these mysteries of the most holy Rosary of the Blessed Virgin Mary, we may imitate what they contain and obtain what they promise, through the same Christ our Lord. Amen."
+    },
+    "litany_of_loreto": {
+      "title": "Litany of Loreto",
+      "text":  "Lord, have mercy on us. Christ, have mercy on us. Lord, have mercy on us.\nGod, the Father of heaven, have mercy on us.\nGod, the Son, Redeemer of the world, have mercy on us.\nGod, the Holy Ghost, have mercy on us.\nHoly Trinity, One God, have mercy on us.\nHoly Mary, pray for us.\nHoly Mother of God, pray for us.\nHoly Virgin of virgins, pray for us.\nMother of Christ, pray for us.\nMother of divine grace, pray for us.\nMother most pure, pray for us.\nMother most chaste, pray for us.\nMother inviolate, pray for us.\nMother undefiled, pray for us.\nMother most amiable, pray for us.\nMother most admirable, pray for us.\nMother of good counsel, pray for us.\nMother of our Creator, pray for us.\nMother of our Saviour, pray for us.\nVirgin most prudent, pray for us.\nVirgin most venerable, pray for us.\nVirgin most renowned, pray for us.\nVirgin most powerful, pray for us.\nVirgin most merciful, pray for us.\nVirgin most faithful, pray for us.\nMirror of justice, pray for us.\nSeat of wisdom, pray for us.\nCause of our joy, pray for us.\nSpiritual vessel, pray for us.\nVessel of honour, pray for us.\nSingular vessel of devotion, pray for us.\nMystical rose, pray for us.\nTower of David, pray for us.\nTower of ivory, pray for us.\nHouse of gold, pray for us.\nArk of the covenant, pray for us.\nGate of Heaven, pray for us.\nMorning star, pray for us.\nHealth of the sick, pray for us.\nRefuge of sinners, pray for us.\nComforter of the afflicted, pray for us.\nHelp of Christians, pray for us.\nQueen of Angels, pray for us.\nQueen of Patriarchs, pray for us.\nQueen of Prophets, pray for us.\nQueen of Apostles, pray for us.\nQueen of Martyrs, pray for us.\nQueen of Confessors, pray for us.\nQueen of Virgins, pray for us.\nQueen of all Saints, pray for us.\nQueen conceived without original sin, pray for us.\nQueen assumed into heaven, pray for us.\nQueen of the most holy Rosary, pray for us.\nQueen of peace, pray for us.\nLamb of God, who takest away the sins of the world, spare us, O Lord.\nLamb of God, who takest away the sins of the world, graciously hear us, O Lord.\nLamb of God, who takest away the sins of the world, have mercy on us.\nV. Pray for us, O holy Mother of God.\nR. That we may be made worthy of the promises of Christ.\nGrant, O Lord God, we beseech Thee, that we Thy servants may rejoice in continual health of mind and body; and, through the glorious intercession of Blessed Mary ever Virgin, may be freed from present sorrow, and enjoy eternal gladness. Through Christ our Lord. Amen."
+    }
+  },
+  "extra_prayers": [
+    {
+      "id":    "apostles_creed",
+      "title": "Apostles' Creed",
+      "text":  "I believe in God the Father Almighty, Creator of heaven and earth; and in Jesus Christ, His only Son, our Lord; Who was conceived by the Holy Spirit, born of the Virgin Mary, suffered under Pontius Pilate, was crucified, died and was buried. He descended into hell; the third day He rose again from the dead; He ascended into heaven and sits at the right hand of God, the Father Almighty; from thence He shall come to judge the living and the dead. I believe the Holy Spirit, the holy Catholic Church, the communion of saints, the forgiveness of sins, the resurrection of the body, and life everlasting. Amen."
+    }
+  ]
+}

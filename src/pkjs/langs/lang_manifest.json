@@ -1,0 +1,7 @@
+{
+  "languages": [
+    { "code": "en-us",   "name": "English (American)",    "file": "lang_en_us.json"   },
+    { "code": "en-trad", "name": "English (Traditional)", "file": "lang_en_trad.json" },
+    { "code": "la",      "name": "Latin",                 "file": "lang_la.json"      }
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "metadata": {
+    "language_code": "la",
+    "language_name": "Latin",
+    "version": 1
+  },
+  "ui": {
+    "introduction":       "Introductio",
+    "conclusion":         "Conclusio",
+    "pause_reflection":   "Pausa pro meditatione",
+    "resume":             "Continua",
+    "today_mystery":      "Mysterium hodiernum",
+    "rosary":             "Rosarium",
+    "prayer_drawer":      "Orationes",
+    "all_rosary_prayers": "Omnes orationes",
+    "days": ["Dom", "Lun", "Mar", "Mer", "Iov", "Ven", "Sab"]
+  },
+  "mysteries": {
+    "joyful": {
+      "name":  "Mysteria Gaudiosa",
+      "short": "Gaudiosa",
+      "mysteries": [
+        {
+          "name":  "Annuntiatio",
+          "intro": "Missus est angelus Gabriel a Deo in civitatem Galilaeae, cui nomen Nazareth, ad virginem desponsatam viro, cui nomen erat Ioseph de domo David, et nomen virginis Maria. Et ingressus angelus ad eam dixit: Ave, gratia plena; Dominus tecum.\n— Lc 1,26-28"
+        },
+        {
+          "name":  "Visitatio",
+          "intro": "Ut audivit salutationem Mariae Elisabeth, exsultavit infans in utero eius; et repleta est Spiritu Sancto Elisabeth et exclamavit voce magna et dixit: Benedicta tu inter mulieres, et benedictus fructus ventris tui.\n— Lc 1,41-42"
+        },
+        {
+          "name":  "Nativitas",
+          "intro": "Factum est autem, cum essent ibi, impleti sunt dies ut pareret, et peperit filium suum primogenitum et pannis eum involvit et reclinavit eum in praesepio, quia non erat eis locus in diversorio.\n— Lc 2,6-7"
+        },
+        {
+          "name":  "Praesentatio in Templo",
+          "intro": "Postquam impleti sunt dies purgationis eorum secundum legem Moysi, tulerunt illum in Hierosolymam, ut sisterent eum Domino. Et ipse accepit eum in ulnas suas et benedixit Deum et dixit: Nunc dimittis servum tuum, Domine, secundum verbum tuum in pace; quia viderunt oculi mei salutare tuum.\n— Lc 2,22.28-30"
+        },
+        {
+          "name":  "Inventio in Templo",
+          "intro": "Post triduum invenerunt illum in templo sedentem in medio doctorum, audientem illos et interrogantem eos; stupebant autem omnes, qui eum audiebant, super prudentia et responsis eius.\n— Lc 2,46-47"
+        }
+      ]
+    },
+    "sorrowful": {
+      "name":  "Mysteria Dolorosa",
+      "short": "Dolorosa",
+      "mysteries": [
+        {
+          "name":  "Agonia in Horto",
+          "intro": "Pater, si vis, transfer calicem istum a me; verumtamen non mea voluntas, sed tua fiat. Apparuit autem illi angelus de caelo confortans eum. Et factus in agonia prolixius orabat; et factus est sudor eius sicut guttae sanguinis decurrentis in terram.\n— Lc 22,42-44"
+        },
+        {
+          "name":  "Flagellatio",
+          "intro": "Tunc ergo apprehendit Pilatus Iesum et flagellavit.\n— Io 19,1\n\nIpse autem vulneratus est propter iniquitates nostras, attritus est propter scelera nostra; disciplina pacis nostrae super eum, et livore eius sanati sumus.\n— Is 53,5"
+        },
+        {
+          "name":  "Coronatio Spinis",
+          "intro": "Et exuentes eum chlamydem coccineam circumdederunt ei; et plectentes coronam de spinis, posuerunt super caput eius, et arundinem in dextera eius. Et genu flexo ante eum illudebant ei dicentes: Ave, rex Iudaeorum!\n— Mt 27,28-29"
+        },
+        {
+          "name":  "Baiulatio Crucis",
+          "intro": "Et baiulans sibi crucem exivit in eum, qui dicitur Calvariae, locum, hebraice autem Golgotha.\n— Io 19,17\n\nSi quis vult post me venire, abneget semetipsum et tollat crucem suam cotidie et sequatur me.\n— Lc 9,23"
+        },
+        {
+          "name":  "Crucifixio",
+          "intro": "Post hoc sciens Iesus quia omnia consummata sunt, ut consummaretur Scriptura, dicit: Sitio. Vas ergo positum erat aceto plenum; spongiam ergo plenam aceto hyssopo circumponentes obtulerunt ori eius. Cum ergo accepisset Iesus acetum, dixit: Consummatum est. Et inclinato capite tradidit spiritum.\n— Io 19,28-30"
+        }
+      ]
+    },
+    "glorious": {
+      "name":  "Mysteria Gloriosa",
+      "short": "Gloriosa",
+      "mysteries": [
+        {
+          "name":  "Resurrectio",
+          "intro": "Et introeuntes in monumentum viderunt iuvenem sedentem in dextris, coopertum stola candida, et obstupuerunt. Qui dicit illis: Nolite expavescere; Iesum quaeritis Nazarenum crucifixum; surrexit, non est hic.\n— Mc 16,5-6"
+        },
+        {
+          "name":  "Ascensio",
+          "intro": "Et cum haec dixisset, videntibus illis, elevatus est, et nubes suscepit eum ab oculis eorum. Cumque intuerentur in caelum euntem illum, ecce duo viri adstiterunt iuxta illos in vestibus albis, qui et dixerunt: Viri Galilaei, quid statis aspicientes in caelum? Hic Iesus, qui assumptus est a vobis in caelum, sic veniet, quemadmodum vidistis eum euntem in caelum.\n— Act 1,9-11"
+        },
+        {
+          "name":  "Descensus Spiritus Sancti",
+          "intro": "Et cum compleretur dies Pentecostes, erant omnes pariter in eodem loco. Et factus est repente de caelo sonus tamquam advenientis spiritus vehementis, et replevit totam domum, ubi erant sedentes. Et apparuerunt illis dispertitae linguae tamquam ignis, qui et insedit supra singulos eorum. Et repleti sunt omnes Spiritu Sancto.\n— Act 2,1-4"
+        },
+        {
+          "name":  "Assumptio Mariae",
+          "intro": "Et signum magnum paruit in caelo: mulier amicta sole, et luna sub pedibus eius, et in capite eius corona stellarum duodecim.\n— Ap 12,1\n\nQuia respexit humilitatem ancillae suae; ecce enim ex hoc beatam me dicent omnes generationes.\n— Lc 1,48"
+        },
+        {
+          "name":  "Coronatio Mariae",
+          "intro": "Et signum magnum paruit in caelo: mulier amicta sole, et luna sub pedibus eius, et in capite eius corona stellarum duodecim.\n— Ap 12,1\n\nTu gloria Hierusalem, tu laetitia Israel, tu honorificentia populi nostri.\n— Iudt 15,9"
+        }
+      ]
+    },
+    "luminous": {
+      "name":  "Mysteria Luminosa",
+      "short": "Luminosa",
+      "mysteries": [
+        {
+          "name":  "Baptismus Iesu",
+          "intro": "Baptizatus autem Iesus, confestim ascendit de aqua; et ecce aperti sunt caeli, et vidit Spiritum Dei descendentem sicut columbam et venientem supra se. Et ecce vox de caelis dicens: Hic est Filius meus dilectus, in quo mihi bene complacuit.\n— Mt 3,16-17"
+        },
+        {
+          "name":  "Nuptiae in Cana",
+          "intro": "Et deficiente vino, dicit mater Iesu ad eum: Vinum non habent. Et dicit ei Iesus: Quid mihi et tibi est, mulier? Nondum venit hora mea. Dicit mater eius ministris: Quodcumque dixerit vobis, facite.\n— Io 2,3-5"
+        },
+        {
+          "name":  "Praedicatio Regni",
+          "intro": "Impletum est tempus et adpropinquavit regnum Dei; paenitemini et credite evangelio.\n— Mc 1,15\n\nBeati pauperes spiritu, quoniam ipsorum est regnum caelorum.\n— Mt 5,3"
+        },
+        {
+          "name":  "Transfiguratio",
+          "intro": "Et post dies sex assumit Iesus Petrum et Iacobum et Ioannem fratrem eius et ducit illos in montem excelsum seorsum. Et transfiguratus est ante eos; et resplenduit facies eius sicut sol, vestimenta autem eius facta sunt alba sicut lux. Et ecce nubes lucida obumbravit eos, et ecce vox de nube dicens: Hic est Filius meus dilectus, in quo mihi bene complacuit; ipsum audite.\n— Mt 17,1-2.5"
+        },
+        {
+          "name":  "Institutio Eucharistiae",
+          "intro": "Et accepto pane, gratias egit et fregit et dedit eis dicens: Hoc est corpus meum, quod pro vobis datur; hoc facite in meam commemorationem. Et calicem similiter postquam cenavit dicens: Hic calix novum testamentum in sanguine meo, qui pro vobis funditur.\n— Lc 22,19-20"
+        }
+      ]
+    }
+  },
+  "prayers": {
+    "sign_of_cross": {
+      "title": "Signum Crucis",
+      "text":  "In nomine Patris, et Filii, et Spiritus Sancti. Amen."
+    },
+    "opening_invocation": {
+      "title": "Invocatio",
+      "text":  "Deus, in adiutorium meum intende. Domine, ad adiuvandum me festina.\nGloria Patri, et Filio, et Spiritui Sancto. Sicut erat in principio, et nunc, et semper, et in saecula saeculorum. Amen."
+    },
+    "glory_be": {
+      "title": "Gloria Patri",
+      "text":  "Gloria Patri, et Filio, et Spiritui Sancto. Sicut erat in principio, et nunc, et semper, et in saecula saeculorum. Amen."
+    },
+    "our_father": {
+      "title": "Pater Noster",
+      "text":  "Pater noster, qui es in caelis, sanctificetur nomen tuum. Adveniat regnum tuum. Fiat voluntas tua, sicut in caelo et in terra. Panem nostrum quotidianum da nobis hodie, et dimitte nobis debita nostra sicut et nos dimittimus debitoribus nostris. Et ne nos inducas in tentationem, sed libera nos a malo. Amen."
+    },
+    "hail_mary": {
+      "title": "Ave Maria",
+      "text":  "Ave Maria, gratia plena, Dominus tecum. Benedicta tu in mulieribus, et benedictus fructus ventris tui, Iesus. Sancta Maria, Mater Dei, ora pro nobis peccatoribus, nunc, et in hora mortis nostrae. Amen."
+    },
+    "fatima": {
+      "title": "Oratio Fatimae",
+      "text":  "Domine Iesu, dimitte nobis debita nostra, salva nos ab igne inferni, perduc in caelum omnes animas, praesertim eas quae misericordiae tuae maximae indigent."
+    },
+    "hail_holy_queen": {
+      "title": "Salve Regina",
+      "text":  "Salve, Regina, mater misericordiae; vita, dulcedo et spes nostra, salve. Ad te clamamus exsules filii Hevae. Ad te suspiramus gementes et flentes in hac lacrimarum valle. Eia ergo, advocata nostra, illos tuos misericordes oculos ad nos converte. Et Iesum, benedictum fructum ventris tui, nobis post hoc exsilium ostende. O clemens, o pia, o dulcis Virgo Maria. Ora pro nobis, sancta Dei Genitrix. Ut digni efficamur promissionibus Christi."
+    },
+    "closing_dialogue": {
+      "title": "Dialogus Conclusionis",
+      "text":  "V. Ora pro nobis, sancta Dei Genitrix.\nR. Ut digni efficamur promissionibus Christi.\n\nOremus: Omnipotens sempiterne Deus, qui gloriosae Virginis Matris Mariae corpus et animam, ut dignum Filii tui habitaculum effici mereretur, Spiritu Sancto cooperante, praeparasti, da, ut cuius commemoratione laetamur; eius pia intercessione, ab instantibus malis et a morte perpetua liberemur. Per eundem Christum Dominum nostrum. Amen."
+    },
+    "litany_of_loreto": {
+      "title": "Litaniae Lauretanae",
+      "text":  "Kyrie, eleison. Christe, eleison. Kyrie, eleison.\nChriste, audi nos. Christe, exaudi nos.\nPater de caelis Deus, miserere nobis.\nFili, Redemptor mundi, Deus, miserere nobis.\nSpiritus Sancte Deus, miserere nobis.\nSancta Trinitas, unus Deus, miserere nobis.\nSancta Maria, ora pro nobis.\nSancta Dei Genitrix, ora pro nobis.\nSancta Virgo Virginum, ora pro nobis.\nMater Christi, ora pro nobis.\nMater divinae gratiae, ora pro nobis.\nMater purissima, ora pro nobis.\nMater castissima, ora pro nobis.\nMater inviolata, ora pro nobis.\nMater intemerata, ora pro nobis.\nMater amabilis, ora pro nobis.\nMater admirabilis, ora pro nobis.\nMater boni Consilii, ora pro nobis.\nMater Creatoris, ora pro nobis.\nMater Salvatoris, ora pro nobis.\nVirgo prudentissima, ora pro nobis.\nVirgo veneranda, ora pro nobis.\nVirgo praedicanda, ora pro nobis.\nVirgo potens, ora pro nobis.\nVirgo clemens, ora pro nobis.\nVirgo fidelis, ora pro nobis.\nSpeculum iustitiae, ora pro nobis.\nSedes sapientiae, ora pro nobis.\nCausa nostrae laetitiae, ora pro nobis.\nVas spirituale, ora pro nobis.\nVas honorabile, ora pro nobis.\nVas insigne devotionis, ora pro nobis.\nRosa mystica, ora pro nobis.\nTurris Davidica, ora pro nobis.\nTurris eburnea, ora pro nobis.\nDomus aurea, ora pro nobis.\nFoederis arca, ora pro nobis.\nIanua caeli, ora pro nobis.\nStella matutina, ora pro nobis.\nSalus infirmorum, ora pro nobis.\nRefugium peccatorum, ora pro nobis.\nConsolatrix afflictorum, ora pro nobis.\nAuxilium Christianorum, ora pro nobis.\nRegina Angelorum, ora pro nobis.\nRegina Patriarcharum, ora pro nobis.\nRegina Prophetarum, ora pro nobis.\nRegina Apostolorum, ora pro nobis.\nRegina Martyrum, ora pro nobis.\nRegina Confessorum, ora pro nobis.\nRegina Virginum, ora pro nobis.\nRegina Sanctorum omnium, ora pro nobis.\nRegina sine labe originali concepta, ora pro nobis.\nRegina in caelum assumpta, ora pro nobis.\nRegina Sacratissimi Rosarii, ora pro nobis.\nRegina pacis, ora pro nobis.\nAgnus Dei, qui tollis peccata mundi, parce nobis, Domine.\nAgnus Dei, qui tollis peccata mundi, exaudi nos, Domine.\nAgnus Dei, qui tollis peccata mundi, miserere nobis.\nV. Ora pro nobis, sancta Dei Genitrix.\nR. Ut digni efficamur promissionibus Christi.\nOmnipotens sempiterne Deus, qui gloriosae Virginis Matris Mariae corpus et animam, ut dignum Filii tui habitaculum effici mereretur, Spiritu Sancto cooperante, praeparasti, da, ut cuius commemoratione laetamur; eius pia intercessione, ab instantibus malis et a morte perpetua liberemur. Per Christum Dominum nostrum. Amen."
+    }
+  },
+  "extra_prayers": [
+    {
+      "id":    "symbolum_apostolorum",
+      "title": "Symbolum Apostolorum",
+      "text":  "Credo in Deum Patrem omnipotentem, Creatorem caeli et terrae. Et in Iesum Christum, Filium eius unicum, Dominum nostrum, qui conceptus est de Spiritu Sancto, natus ex Maria Virgine, passus sub Pontio Pilato, crucifixus, mortuus, et sepultus, descendit ad inferos, tertia die resurrexit a mortuis, ascendit ad caelos, sedet ad dexteram Dei Patris omnipotentis, inde venturus est iudicare vivos et mortuos. Credo in Spiritum Sanctum, sanctam Ecclesiam catholicam, sanctorum communionem, remissionem peccatorum, carnis resurrectionem, vitam aeternam. Amen."
+    }
+  ]
+}
