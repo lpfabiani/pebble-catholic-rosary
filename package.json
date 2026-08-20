@@ -33,6 +33,15 @@
       "ReadingsTitle",
       "ReadingsText"
     ],
-    "resources": { "media": [] }
+    "resources": {
+      "media": [
+        {
+          "name": "IMAGE_MENU_ICON",
+          "type": "bitmap",
+          "file": "images/icon_menu.png",
+          "menuIcon": true
+        }
+      ]
+    }
   }
 }

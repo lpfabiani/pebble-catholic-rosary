@@ -51,64 +51,139 @@ void lang_pack_deinit(void);
 
 /**
  * Persist storage keys for the language pack.
- * Key 10 = header, keys 11–57 = data (47 × 248 = 11,648 bytes max).
+ * Key 10 = header, key 11 = data blob (written in one shot).
  */
 #define LANG_PACK_KEY_HEADER    10
 #define LANG_PACK_KEY_DATA_BASE 11
 #define LANG_PACK_KEY_DATA_MAX  60   /* inclusive — 50 data keys max */
-#define LANG_PACK_CHUNK_SIZE    248  /* bytes per chunk — must match JS CHUNK_SIZE */
+#define LANG_PACK_CHUNK_SIZE    248  /* bytes per chunk — kept for compat */
 
 /** Binary header written to LANG_PACK_KEY_HEADER (exactly 32 bytes). */
 typedef struct __attribute__((packed)) {
   uint8_t  version;           /* pack format version, currently 1          */
-  uint8_t  num_strings;       /* total strings in blob (currently 83)      */
+  uint8_t  num_strings;       /* total strings in blob (currently 85)      */
   uint16_t total_data_bytes;  /* byte length of the full data blob         */
-  uint32_t crc32;             /* CRC32 over the data blob (keys 11…)       */
+  uint32_t crc32;             /* reserved / unused in new protocol         */
   char     language_code[10]; /* null-terminated, e.g. "en-us"             */
   uint8_t  _pad[14];          /* reserved, zeroed                          */
 } LangPackHeader;             /* = 32 bytes */
 
 /**
- * Write one 248-byte chunk into persistent storage.
- * chunk_index is 0-based (stored at key LANG_PACK_KEY_DATA_BASE + chunk_index).
- * Returns false if the key is out of range.
+ * Called by main.c when MetaResponse arrives.
+ * Stores the metadata blob in persistent storage and reloads hot strings.
+ * Replaces the old write_chunk/commit flow.
+ * @param data Pointer to the raw metadata blob bytes.
+ * @param len  Byte length of the blob.
+ * @return true on success, false on failure (malloc or persist error).
  */
-/** Erase all data keys and the header — call before starting a new transfer. */
-void lang_pack_erase_data(void);
+bool lang_meta_received(const uint8_t *data, uint16_t len);
 
-bool lang_pack_write_chunk(uint8_t chunk_index, const uint8_t *data, uint16_t len);
-
-/**
- * Write the pack header.  Call after all chunks are written.
- */
-void lang_pack_write_header(const LangPackHeader *header);
+// ── Prayer ID encoding ────────────────────────────────────────────────────────
 
 /**
- * Validate CRC32 of stored data against header.
- * Returns true if valid.  Call before lang_pack_commit().
+ * Encode a prayer ID for a fixed-sequence prayer request.
+ * @param type PrayerType (0–9).
+ * @return int32_t prayer_id = (int32_t)type
  */
-bool lang_pack_validate_crc(void);
+int32_t lang_prayer_id_fixed(PrayerType type);
 
 /**
- * Commit a newly received pack: reinitialise hot strings from new data.
- * Call only after lang_pack_validate_crc() returns true.
+ * Encode a prayer ID for a mystery introduction request.
+ * @param family       MysteryType (0–3).
+ * @param mystery_index Mystery index within the family (0–4).
+ * @return int32_t prayer_id = 100 + family * 10 + mystery_index
  */
-void lang_pack_commit(void);
+int32_t lang_prayer_id_mystery(MysteryType family, int mystery_index);
+
+/**
+ * Encode a prayer ID for an extra prayer request.
+ * @param extra_index Zero-based index within extra_prayers.
+ * @return int32_t prayer_id = 200 + extra_index
+ */
+int32_t lang_prayer_id_extra(int extra_index);
+
+/**
+ * Encode the prayer ID used for the daily readings text.
+ * @return int32_t prayer_id = 300
+ */
+int32_t lang_prayer_id_readings(void);
+
+// ── Daily readings cache ──────────────────────────────────────────────────────
+
+/**
+ * Store incoming daily readings title and text.
+ * Called by main.c when MESSAGE_KEY_ReadingsTitle/Text arrive.
+ * Text is stored in the cold buffer under lang_prayer_id_readings().
+ * On aplite the text is capped at 256 bytes to protect the heap.
+ */
+void lang_readings_received(const char *title, const char *text);
+
+/** Return the most recently received readings title, or "" if none. */
+const char *lang_readings_title(void);
+
+/**
+ * Return the most recently received readings text, or NULL if not yet received.
+ * The pointer is valid until lang_pack_release_cold() is called.
+ */
+const char *lang_readings_text(void);
+
+// ── Prayer cache (download path) ──────────────────────────────────────────────
+
+/**
+ * Called by main.c when MESSAGE_KEY_PrayerResponse arrives.
+ * Stores the received text in the appropriate hot or cold cache slot.
+ * @param prayer_id The prayer_id that was requested.
+ * @param text      Null-terminated prayer text received from the phone.
+ */
+void lang_prayer_cache_received(int32_t prayer_id, const char *text);
+
+/**
+ * Called by main.c when MESSAGE_KEY_PrayerError arrives.
+ * Marks the pending prayer as failed and clears in-flight state.
+ * @param prayer_id The prayer_id that failed.
+ */
+void lang_prayer_cache_failed(int32_t prayer_id);
+
+/**
+ * Set the pending prayer ID before sending a request to the phone.
+ * Called by window_reader.c before it sends the AppMessage request.
+ * @param prayer_id The prayer_id about to be requested.
+ */
+void lang_prayer_set_pending(int32_t prayer_id);
+
+/**
+ * Return true if a prayer fetch is currently in flight (request sent,
+ * no response or error received yet).
+ * @return true if fetch is in flight.
+ */
+bool lang_prayer_fetch_in_flight(void);
+
+// ── UI string indices (pass to lang_ui()) ────────────────────────────────────
+// Must match the JS serialiser order and IDX_UI_* in lang_pack.c.
+
+#define LANG_UI_INTRODUCTION       0
+#define LANG_UI_CONCLUSION         1
+#define LANG_UI_PAUSE_REFLECTION   2
+#define LANG_UI_RESUME             3
+#define LANG_UI_TODAY_MYSTERY      4
+#define LANG_UI_ROSARY             5
+#define LANG_UI_PRAYER_DRAWER      6
+#define LANG_UI_ALL_ROSARY_PRAYERS 7
 
 // ── UI strings ───────────────────────────────────────────────────────────────
 
-/** Returns localised UI string.  Always resident (hot). */
-const char *lang_ui(const char *key);
+/** Returns localised UI string by index.  Always resident (hot). */
+const char *lang_ui(int idx);
 
-/* Convenience wrappers for the fixed UI keys: */
-static inline const char *lang_ui_rosary(void)            { return lang_ui("rosary"); }
-static inline const char *lang_ui_introduction(void)      { return lang_ui("introduction"); }
-static inline const char *lang_ui_conclusion(void)        { return lang_ui("conclusion"); }
-static inline const char *lang_ui_pause_reflection(void)  { return lang_ui("pause_reflection"); }
-static inline const char *lang_ui_resume(void)            { return lang_ui("resume"); }
-static inline const char *lang_ui_today_mystery(void)     { return lang_ui("today_mystery"); }
-static inline const char *lang_ui_prayer_drawer(void)     { return lang_ui("prayer_drawer"); }
-static inline const char *lang_ui_all_rosary_prayers(void){ return lang_ui("all_rosary_prayers"); }
+/* Convenience wrappers: */
+static inline const char *lang_ui_rosary(void)            { return lang_ui(LANG_UI_ROSARY); }
+static inline const char *lang_ui_introduction(void)      { return lang_ui(LANG_UI_INTRODUCTION); }
+static inline const char *lang_ui_conclusion(void)        { return lang_ui(LANG_UI_CONCLUSION); }
+static inline const char *lang_ui_pause_reflection(void)  { return lang_ui(LANG_UI_PAUSE_REFLECTION); }
+static inline const char *lang_ui_resume(void)            { return lang_ui(LANG_UI_RESUME); }
+static inline const char *lang_ui_today_mystery(void)     { return lang_ui(LANG_UI_TODAY_MYSTERY); }
+static inline const char *lang_ui_prayer_drawer(void)     { return lang_ui(LANG_UI_PRAYER_DRAWER); }
+static inline const char *lang_ui_all_rosary_prayers(void){ return lang_ui(LANG_UI_ALL_ROSARY_PRAYERS); }
 
 /** Returns localised 3-char day abbreviation (0=Sun … 6=Sat).  Hot. */
 const char *lang_ui_day(int wday);
@@ -125,8 +200,10 @@ const char *lang_mystery_family_short(MysteryType family);
 const char *lang_mystery_name(MysteryType family, int index);
 
 /**
- * Mystery scripture introduction.  COLD — call lang_pack_release_cold()
- * when the Reader window closes.
+ * Mystery scripture introduction.  COLD — uses s_cold_buf.
+ * In the download path, returns NULL when not yet cached (fetch needed).
+ * In the hardcoded path, always returns a valid string.
+ * Call lang_pack_release_cold() when the Reader window closes.
  */
 const char *lang_mystery_intro(MysteryType family, int index);
 
@@ -160,11 +237,15 @@ int lang_extra_prayer_count(void);
 /**
  * Return full prayer text for a fixed sequence prayer.
  *
- * HOT prayers (always resident, never call release):
- *   PRAYER_OUR_FATHER, PRAYER_HAIL_MARY, PRAYER_GLORY_BE
+ * HOT prayers (always resident after first receive, never call release):
+ *   PRAYER_OUR_FATHER, PRAYER_HAIL_MARY, PRAYER_GLORY_BE, PRAYER_FATIMA
  *
  * COLD prayers (loaded on demand — call lang_pack_release_cold() after use):
  *   all others
+ *
+ * In the download path, returns NULL when text is not yet cached
+ * (caller must send a request via app_request_prayer()).
+ * In the hardcoded path, always returns a valid string.
  *
  * PRAYER_ANNOUNCE_MYSTERY is not valid here — use lang_mystery_intro().
  */
@@ -172,11 +253,14 @@ const char *lang_prayer_text(PrayerType type);
 
 /**
  * Return full text for an extra_prayer by 0-based index.  COLD.
+ * In the download path, returns NULL when not yet cached (fetch needed).
+ * In the hardcoded path, always returns "" (no extra prayers).
  */
 const char *lang_extra_prayer_text(int extra_index);
 
 /**
- * Release any cold string currently held in RAM.
+ * Release any cold string buffer currently held in RAM.
+ * Also resets the pending prayer ID to -1 and clears fetch-in-flight state.
  * Safe to call even if no cold string is loaded.
  * Call when the Reader window closes (from_tracker or from_drawer).
  */

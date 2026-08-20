@@ -54,8 +54,24 @@ void window_base_refresh(void);
 // Call from window_appear() and whenever the theme changes.
 void window_base_apply_theme(Window *window);
 
+// Variant that accepts a pre-computed palette (e.g. theme_get_colors_neutral()).
+// Use when the caller needs a color scheme that differs from the global theme.
+#include "theme.h"
+void window_base_apply_theme_colors(Window *window, ThemeColors tc);
+
 // ── window_base_set_title ─────────────────────────────────────────────────────
 //
 // Updates the title text after load (e.g. when the current prayer changes).
 // The string must remain valid as long as the window is visible.
 void window_base_set_title(const char *title);
+
+// ── window_base_raise_ring_to_front ───────────────────────────────────────────
+//
+// Re-stacks the ring/column layer (and, on rect screens, the right decade bead
+// strip) above all their current siblings. Callers that add their own content
+// layers to root *after* window_base_load() (e.g. a window that (re)builds its
+// content layers on a later state transition, not only at load time) should
+// call this afterward so the bead tracker always renders on top — content
+// must never visually cover the ring/column or the decade strip. No-op for
+// whichever layer doesn't exist (show_ring was false, or round has no strip).
+void window_base_raise_ring_to_front(void);

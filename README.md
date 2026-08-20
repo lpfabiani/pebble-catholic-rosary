@@ -4,16 +4,24 @@ A Pebble smartwatch app for praying the Holy Rosary, with full rosary tracking, 
 
 ## Features
 
-- **Rosary Tracker** — step through all 77 beads with haptic feedback; visual bead progress on screen
+- **Rosary Tracker** — step through the entire Rosary sequence with haptic feedback on
+  every physical bead; visual bead-by-bead progress on screen
+- **Traditional & Complete Modes** — Traditional advances one physical bead per press;
+  Complete shows every individual prayer as its own Reader screen
 - **All Four Mysteries** — Joyful, Sorrowful, Glorious, Luminous; auto-selected by day of week
 - **Daily Readings** — fetches today's Mass readings from [Universalis](http://universalis.com) via the phone
-- **Prayer Drawer** — reference any rosary prayer at any time (color platforms)
+- **Prayer Drawer** — reference any rosary prayer at any time (all platforms except Aplite)
 - **Themes** — Dark, Light, and Color (mystery-specific bead colors)
+- **Adjustable font size** — Small, Medium, or Large prayer text in the Reader
 - **Multi-language** — language packs delivered over Bluetooth from the companion app
 
 ## Platforms
 
 Aplite, Diorite, Basalt, Emery, Chalk, Gabbro
+
+> **Note:** Original Pebble (Aplite) runs a simplified experience. The Rosary Tracker's
+> bead progress works fully, but the Prayer Text Reader isn't available on that hardware,
+> so prayer text, Daily Readings, and the Prayer Drawer can't be displayed there.
 
 ## Controls
 

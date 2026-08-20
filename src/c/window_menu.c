@@ -4,6 +4,8 @@
 #include "rosary_data.h"
 #include "lang_pack.h"
 #include <pebble.h>
+#include <stdlib.h>
+#include <string.h>
 
 // ── Externs ───────────────────────────────────────────────────────────────────
 extern RosaryState g_state;
@@ -12,108 +14,170 @@ void clear_rosary_state(void);
 
 // ── Forward declarations ──────────────────────────────────────────────────────
 static void prv_rebuild_menu(Window *window);
+static void rosary_mode_quick_toggle(int index, void *ctx);
 
 // ── Main menu state ───────────────────────────────────────────────────────────
+/** Main menu window. */
 static Window          *s_window;
+/** Menu layer for the main menu. */
 static SimpleMenuLayer *s_menu_layer;
-static int              s_menu_saved_section = 0;  // remember position across navigations
+/** Remembered section index so position is restored when returning. */
+static int              s_menu_saved_section = 0;
 
-// ── Prayer Drawer (not on B&W platforms) ──────────────────────────────────────
-#if !defined(PBL_PLATFORM_APLITE) && !defined(PBL_PLATFORM_DIORITE)
+// ── Prayer Drawer (not on aplite) ─────────────────────────────────────────────
+#if !defined(PBL_PLATFORM_APLITE)
+/** Prayer Drawer window (all platforms except aplite). */
 static Window          *s_drawer_window;
+/** Menu layer for the Prayer Drawer. */
 static SimpleMenuLayer *s_drawer_layer;
 #endif
 
 // ── Settings window ───────────────────────────────────────────────────────────
+/** Settings window. */
 static Window          *s_settings_window;
+/** Menu layer for the Settings window. */
 static SimpleMenuLayer *s_settings_layer;
 
 // ── Rosary sub-menu window ────────────────────────────────────────────────────
+/** Rosary sub-menu window (mystery/mode selection). */
 static Window          *s_rosary_window;
+/** Menu layer for the Rosary sub-menu. */
 static SimpleMenuLayer *s_rosary_menu_layer;
 
 // ── Daily Readings window ─────────────────────────────────────────────────────
 // Shows a 7-day date picker. Selecting a date triggers a pkjs fetch.
 // Readings are displayed in a scroll-based reader window (reuses window_reader
 // with a special "daily reading" mode set up via a static buffer).
+/** Daily Readings date-picker window. */
 static Window          *s_readings_window;
+/** Menu layer for the Daily Readings date picker. */
 static SimpleMenuLayer *s_readings_menu_layer;
 
 // ── Settings items ────────────────────────────────────────────────────────────
 #ifdef PBL_ROUND
-#define NUM_SETTINGS_ITEMS 6
+#define NUM_SETTINGS_ITEMS 8
 #else
-#define NUM_SETTINGS_ITEMS 5
+#define NUM_SETTINGS_ITEMS 7
 #endif
+/** Menu items for each individual setting row. */
 static SimpleMenuItem    s_settings_items[NUM_SETTINGS_ITEMS];
+/** Single-section wrapper for the settings menu. */
 static SimpleMenuSection s_settings_section[1];
 
+/** Buffer for the language subtitle string. */
 static char s_sub_language[32];
+/** Buffer for the Fatima prayer on/off subtitle. */
 static char s_sub_fatima[8];
+/** Buffer for the vibration on/off subtitle. */
 static char s_sub_vibration[8];
+/** Buffer for the theme name subtitle. */
 static char s_sub_theme[12];
+/** Buffer for the rosary mode subtitle. */
+static char s_sub_rosary_mode[16];
+/** Buffer for the prayer text font size subtitle. */
+static char s_sub_font_size[8];
+#ifdef PBL_ROUND
+/** Buffer for the bead direction subtitle (round platforms only). */
 static char s_sub_bead_dir[8];
+#endif
 
 // ── Main menu sections ────────────────────────────────────────────────────────
-// Flat top-level: Rosary | Daily Readings | Prayer Drawer (color) | Settings
-// On B&W: Rosary | Daily Readings | Settings  (no Prayer Drawer)
+// Flat top-level: Rosary | Daily Readings | Prayer Drawer | Settings
+// On aplite only: Rosary | Daily Readings | Settings  (no Prayer Drawer)
 
-#if defined(PBL_PLATFORM_APLITE) || defined(PBL_PLATFORM_DIORITE)
+#if defined(PBL_PLATFORM_APLITE)
 #define NUM_SECTIONS 3   // Rosary + Daily Readings + Settings
 #else
 #define NUM_SECTIONS 4   // Rosary + Daily Readings + Prayer Drawer + Settings
 #endif
-static SimpleMenuSection s_sections[4]; /* always allocate 4; use NUM_SECTIONS at runtime */
+/** Top-level menu sections; exactly NUM_SECTIONS allocated. */
+static SimpleMenuSection s_sections[NUM_SECTIONS];
 
 // Rosary section: single "Rosary" item (opens sub-menu or long-press = fast start)
 #define NUM_ROSARY_MAIN_ITEMS 1
+/** Menu item for the top-level Rosary entry. */
 static SimpleMenuItem s_rosary_main_items[NUM_ROSARY_MAIN_ITEMS];
+/** Buffer for the Rosary subtitle showing today's mystery. */
 static char           s_rosary_main_subtitle[40];
 
 // Daily Readings section: single "Daily Readings" item
 #define NUM_READINGS_MAIN_ITEMS 1
+/** Menu item for the top-level Daily Readings entry. */
 static SimpleMenuItem s_readings_main_items[NUM_READINGS_MAIN_ITEMS];
 
-// Prayer Drawer section (color only)
+// Prayer Drawer section (not on aplite)
+#if NUM_SECTIONS > 3
 #define NUM_REF_ITEMS 1
+/** Menu item for the top-level Prayer Drawer entry. */
 static SimpleMenuItem s_ref_items[NUM_REF_ITEMS];
+#endif
 
 // Settings section
 #define NUM_SETTINGS_MENU_ITEMS 1
+/** Menu item for the top-level Settings entry. */
 static SimpleMenuItem s_settings_menu_items[NUM_SETTINGS_MENU_ITEMS];
 
 // ── Rosary sub-menu items ─────────────────────────────────────────────────────
-#define MAX_ROSARY_SUB_ITEMS 6
+#define MAX_ROSARY_SUB_ITEMS 7
+/** Menu items for each Rosary sub-menu option (mysteries + resume + rosary mode). */
 static SimpleMenuItem    s_rosary_sub_items[MAX_ROSARY_SUB_ITEMS];
+/** Number of items populated in s_rosary_sub_items. */
 static int               s_rosary_sub_count;
+/** Single-section wrapper for the Rosary sub-menu. */
 static SimpleMenuSection s_rosary_sub_section[1];
+/** Buffer for the "smart mystery" subtitle. */
 static char              s_smart_subtitle[32];
+/** Buffer for the "resume" subtitle. */
 static char              s_resume_subtitle[40];
+/** Buffer for the Rosary Mode quick-access subtitle at the end of the Rosary sub-menu. */
+static char              s_rosary_sub_mode_subtitle[16];
 
 // ── Daily Readings items ──────────────────────────────────────────────────────
 // 7-day date picker shown as sub-menu items
 #define READINGS_DATE_ITEMS 7
+/** Menu items for each date in the 7-day Readings picker. */
 static SimpleMenuItem    s_date_items[READINGS_DATE_ITEMS];
+/** Single-section wrapper for the Readings date picker. */
 static SimpleMenuSection s_date_section[1];
+/** Formatted label strings for each date entry. */
 static char              s_date_labels[READINGS_DATE_ITEMS][20];
-// Store unix timestamps for each date entry
+/** Unix timestamps corresponding to each date entry. */
 static time_t            s_date_times[READINGS_DATE_ITEMS];
 
 // ── Prayer Drawer items ───────────────────────────────────────────────────────
-#if !defined(PBL_PLATFORM_APLITE) && !defined(PBL_PLATFORM_DIORITE)
+// Allocated on window_load, freed on window_unload — never resident in BSS.
+#if !defined(PBL_PLATFORM_APLITE)
 #define DRAWER_MAX_ITEMS 17
-static PrayerDrawerEntry s_drawer_entries[DRAWER_MAX_ITEMS];
-static int               s_drawer_item_count;
-static SimpleMenuItem    s_drawer_items[DRAWER_MAX_ITEMS];
-static SimpleMenuSection s_drawer_section[1];
+/** Heap-allocated drawer entry array; valid only while drawer window is open. */
+static PrayerDrawerEntry *s_drawer_entries  = NULL;
+/** Number of valid entries in s_drawer_entries. */
+static int                s_drawer_item_count = 0;
+/** Heap-allocated SimpleMenuItem array; valid only while drawer window is open. */
+static SimpleMenuItem    *s_drawer_items    = NULL;
+/** Heap-allocated section wrapper; valid only while drawer window is open. */
+static SimpleMenuSection *s_drawer_section  = NULL;
 #endif
 
 // ── Settings persist helper ───────────────────────────────────────────────────
+/**
+ * @brief Persist current g_settings to flash storage.
+ * @details Writes the full AppSettings struct to PERSIST_KEY_SETTINGS.  Called after
+ *          every settings item toggle so changes survive app restarts.
+ * @return void
+ */
 static void prv_save_settings_local(void) {
   persist_write_data(PERSIST_KEY_SETTINGS, &g_settings, sizeof(g_settings));
 }
 
 // ── Settings items builder ────────────────────────────────────────────────────
+/**
+ * @brief Populate s_settings_items[] with current settings values as subtitles.
+ * @details Formats the subtitle buffers for every settings row (Language, Fatima Prayer,
+ *          Vibration, Theme, Font Size, Auto-advance, Rosary Mode, and Beads on round) using
+ *          the current g_settings values.  Must be called before (re-)creating the settings
+ *          SimpleMenuLayer.
+ * @return void
+ */
 static void prv_build_settings_items(void) {
   int lang_idx = lang_list_find_current();
   const LangListEntry *lang_entry = lang_list_get(lang_idx);
@@ -150,16 +214,31 @@ static void prv_build_settings_items(void) {
     .subtitle = s_sub_theme,
   };
 
+  const char *font_size_names[] = { "Small", "Medium", "Large" };
+  snprintf(s_sub_font_size, sizeof(s_sub_font_size), "%s",
+           (g_settings.font_size < FONT_SIZE_COUNT) ? font_size_names[g_settings.font_size] : "?");
   s_settings_items[4] = (SimpleMenuItem){
+    .title    = "Font Size",
+    .subtitle = s_sub_font_size,
+  };
+
+  s_settings_items[5] = (SimpleMenuItem){
     .title    = "Auto-advance",
     .subtitle = (g_settings.auto_advance == AUTO_ADVANCE_OFF) ? "Off" :
                 (g_settings.auto_advance == AUTO_ADVANCE_NEXT) ? "Next" : "Next+Open",
   };
 
+  snprintf(s_sub_rosary_mode, sizeof(s_sub_rosary_mode), "%s",
+           g_settings.rosary_mode == ROSARY_MODE_COMPLETE ? "Complete" : "Traditional");
+  s_settings_items[6] = (SimpleMenuItem){
+    .title    = "Rosary Mode",
+    .subtitle = s_sub_rosary_mode,
+  };
+
 #ifdef PBL_ROUND
   snprintf(s_sub_bead_dir, sizeof(s_sub_bead_dir), "%s",
            g_settings.bead_direction == BEAD_DIR_CW ? "CW" : "CCW");
-  s_settings_items[5] = (SimpleMenuItem){
+  s_settings_items[7] = (SimpleMenuItem){
     .title    = "Beads",
     .subtitle = s_sub_bead_dir,
   };
@@ -167,6 +246,17 @@ static void prv_build_settings_items(void) {
 }
 
 // ── Settings callbacks ────────────────────────────────────────────────────────
+/**
+ * @brief SimpleMenuLayer callback: toggle the tapped settings item and rebuild the layer.
+ * @details Handles all settings rows by index: 0=Language (cycle), 1=Fatima (toggle),
+ *          2=Vibration (toggle), 3=Theme (cycle), 4=Font Size (cycle), 5=Auto-advance (cycle),
+ *          6=Rosary Mode (toggle, clears rosary state on change),
+ *          7=Beads direction (toggle, round only).  Persists settings and recreates the
+ *          SimpleMenuLayer in-place so the selection stays on the same row.
+ * @param index Index of the selected settings item.
+ * @param ctx   Unused context pointer.
+ * @return void
+ */
 static void settings_item_selected(int index, void *ctx) {
   switch (index) {
     case 0: { // Language: cycle
@@ -178,11 +268,24 @@ static void settings_item_selected(int index, void *ctx) {
     case 2: g_settings.vibration_enabled = !g_settings.vibration_enabled; break;
     case 3: g_settings.theme = (ColorTheme)((g_settings.theme + 1) % THEME_COUNT); break;
     case 4:
+      g_settings.font_size = (PrayerFontSize)((g_settings.font_size + 1) % FONT_SIZE_COUNT);
+      break;
+    case 5:
       g_settings.auto_advance =
         (AutoAdvanceMode)((g_settings.auto_advance + 1) % AUTO_ADVANCE_COUNT);
       break;
+    case 6: {
+      RosaryMode new_mode = (g_settings.rosary_mode == ROSARY_MODE_TRADITIONAL)
+                              ? ROSARY_MODE_COMPLETE : ROSARY_MODE_TRADITIONAL;
+      if (new_mode != g_settings.rosary_mode) {
+        g_settings.rosary_mode = new_mode;
+        clear_rosary_state();
+        g_state.seq_index = 0;
+      }
+      break;
+    }
 #ifdef PBL_ROUND
-    case 5:
+    case 7:
       g_settings.bead_direction =
         (g_settings.bead_direction == BEAD_DIR_CCW) ? BEAD_DIR_CW : BEAD_DIR_CCW;
       break;
@@ -213,6 +316,13 @@ static void settings_item_selected(int index, void *ctx) {
   }
 }
 
+/**
+ * @brief Window load handler: build and display the settings menu.
+ * @details Builds the settings items via prv_build_settings_items(), assigns the
+ *          settings_item_selected callback to each item, and creates the SimpleMenuLayer.
+ * @param window The settings window being loaded.
+ * @return void
+ */
 static void settings_window_load(Window *window) {
   Layer *root = window_get_root_layer(window);
   GRect bounds = layer_get_bounds(root);
@@ -231,11 +341,25 @@ static void settings_window_load(Window *window) {
   layer_add_child(root, simple_menu_layer_get_layer(s_settings_layer));
 }
 
+/**
+ * @brief Window unload handler: destroy the settings menu layer.
+ * @details Destroys s_settings_layer and sets it to NULL.  The settings window itself
+ *          is destroyed by the parent menu's window_unload handler.
+ * @param window The settings window being unloaded.
+ * @return void
+ */
 static void settings_window_unload(Window *window) {
   simple_menu_layer_destroy(s_settings_layer);
   s_settings_layer = NULL;
 }
 
+/**
+ * @brief Save the currently selected main menu index for restoration on reappear.
+ * @details Reads the flat selection index from SimpleMenuLayer and stores it in
+ *          s_menu_saved_section so prv_rebuild_menu() can restore the position when
+ *          the main menu reappears after a sub-window is popped.
+ * @return void
+ */
 static void prv_save_menu_position(void) {
   if (s_menu_layer) {
     // SimpleMenuLayer uses a flat int32_t index (not MenuIndex struct)
@@ -243,6 +367,14 @@ static void prv_save_menu_position(void) {
   }
 }
 
+/**
+ * @brief SimpleMenuLayer callback: push the settings window onto the stack.
+ * @details Saves the current menu position, creates the settings window lazily on first
+ *          call, then pushes it onto the window stack.
+ * @param index Unused item index.
+ * @param ctx   Unused context pointer.
+ * @return void
+ */
 static void open_settings(int index, void *ctx) {
   prv_save_menu_position();
   if (!s_settings_window) {
@@ -256,6 +388,15 @@ static void open_settings(int index, void *ctx) {
 }
 
 // ── Rosary sub-menu ───────────────────────────────────────────────────────────
+/**
+ * @brief Start (or resume) a rosary at the given mystery and sequence index.
+ * @details Sets g_state, persists the new state, refreshes the tracker layers, and pushes
+ *          the tracker window.  seq_index=0 starts a fresh rosary; any other value resumes
+ *          from a saved position.
+ * @param mystery   MysteryType to use for this rosary session.
+ * @param seq_index Starting sequence index (0 = beginning of the rosary).
+ * @return void
+ */
 static void prv_start_rosary(MysteryType mystery, uint16_t seq_index) {
   g_state.mystery   = mystery;
   g_state.seq_index = seq_index;
@@ -264,12 +405,29 @@ static void prv_start_rosary(MysteryType mystery, uint16_t seq_index) {
   window_stack_push(tracker_window_get(), true);
 }
 
+/**
+ * @brief SimpleMenuLayer callback: resume a previously saved rosary session.
+ * @details Reads the persisted mystery and seq_index from flash and calls prv_start_rosary().
+ *          Only appears in the sub-menu when PERSIST_KEY_HAS_STATE exists.
+ * @param index Unused item index.
+ * @param ctx   Unused context pointer.
+ * @return void
+ */
 static void resume_selected(int index, void *ctx) {
   MysteryType m = (MysteryType)persist_read_int(PERSIST_KEY_MYSTERY);
   uint16_t    s = (uint16_t)persist_read_int(PERSIST_KEY_SEQ_INDEX);
   prv_start_rosary(m, s);
 }
 
+/**
+ * @brief SimpleMenuLayer callback: start a rosary for the selected mystery choice.
+ * @details Adjusts for the optional "Resume" item at index 0.  Index 0 after adjustment
+ *          starts Today's Mystery (via get_smart_mystery()); indices 1–4 start Joyful,
+ *          Sorrowful, Glorious, Luminous respectively, always from seq_index 0.
+ * @param index Index into s_rosary_sub_items[] (accounting for optional Resume at front).
+ * @param ctx   Unused context pointer.
+ * @return void
+ */
 static void rosary_sub_item_selected(int index, void *ctx) {
   // index into s_rosary_sub_items; skip "Resume" if present
   bool can_resume = persist_exists(PERSIST_KEY_HAS_STATE);
@@ -290,6 +448,14 @@ static void rosary_sub_item_selected(int index, void *ctx) {
   }
 }
 
+/**
+ * @brief Build the rosary sub-menu items (Resume if available, then mystery choices).
+ * @details Prepends a "Resume" item with a progress subtitle when a saved state exists,
+ *          then appends "Today's Mystery", "Joyful", "Sorrowful", "Glorious", "Luminous",
+ *          and finally a "Rosary Mode" quick-access toggle so the mode can be switched
+ *          without a trip to the Settings menu.  Writes the item count to s_rosary_sub_count.
+ * @return void
+ */
 static void prv_build_rosary_sub_items(void) {
   bool can_resume = persist_exists(PERSIST_KEY_HAS_STATE);
   int i = 0;
@@ -297,17 +463,18 @@ static void prv_build_rosary_sub_items(void) {
   if (can_resume) {
     MysteryType m  = (MysteryType)persist_read_int(PERSIST_KEY_MYSTERY);
     int seq        = persist_read_int(PERSIST_KEY_SEQ_INDEX);
-    const RosaryStep *step = &g_sequence[seq];
-    const char *mystery_short[] = { "Joyful", "Sorrowful", "Glorious", "Luminous" };
-    if (step->global_step == 1) {
+    RosaryStep step;
+    rosary_get_step((uint16_t)seq, &step);
+    const char * const *mystery_short = g_mystery_short_names;
+    if (step.chapter_index == 0) {
       snprintf(s_resume_subtitle, sizeof(s_resume_subtitle), "Introduction");
-    } else if (step->global_step == 7) {
+    } else if (step.chapter_index == ROSARY_NUM_CHAPTERS - 1) {
       snprintf(s_resume_subtitle, sizeof(s_resume_subtitle), "Conclusion");
     } else {
       snprintf(s_resume_subtitle, sizeof(s_resume_subtitle), "%s %d.%d",
                (m < MYSTERY_COUNT) ? mystery_short[m] : "?",
-               (int)step->global_step - 1,
-               (int)step->local_step + 1);
+               (int)step.chapter_index,
+               (int)step.local_step + 1);
     }
     s_rosary_sub_items[i++] = (SimpleMenuItem){
       .title    = "Resume",
@@ -343,9 +510,64 @@ static void prv_build_rosary_sub_items(void) {
     .callback = rosary_sub_item_selected,
   };
 
+  snprintf(s_rosary_sub_mode_subtitle, sizeof(s_rosary_sub_mode_subtitle), "%s",
+           g_settings.rosary_mode == ROSARY_MODE_COMPLETE ? "Complete" : "Traditional");
+  s_rosary_sub_items[i++] = (SimpleMenuItem){
+    .title    = "Rosary Mode",
+    .subtitle = s_rosary_sub_mode_subtitle,
+    .callback = rosary_mode_quick_toggle,
+  };
+
   s_rosary_sub_count = i;
 }
 
+/**
+ * @brief SimpleMenuLayer callback: quick-toggle Rosary Mode from the end of the Rosary
+ *        sub-menu, mirroring the Settings screen's "Rosary Mode" row.
+ * @details Toggles g_settings.rosary_mode, clears any in-progress rosary state (same as
+ *          the Settings screen toggle, since a mode change invalidates the saved seq_index),
+ *          persists settings, then rebuilds the sub-menu in place.  Re-selects the Rosary
+ *          Mode row at its (possibly shifted) new position, since toggling the mode can
+ *          make the "Resume" row appear/disappear.
+ * @param index Index of the tapped item (unused; recomputed after rebuild).
+ * @param ctx   Unused context pointer.
+ * @return void
+ */
+static void rosary_mode_quick_toggle(int index, void *ctx) {
+  g_settings.rosary_mode = (g_settings.rosary_mode == ROSARY_MODE_TRADITIONAL)
+                             ? ROSARY_MODE_COMPLETE : ROSARY_MODE_TRADITIONAL;
+  clear_rosary_state();
+  g_state.seq_index = 0;
+  prv_save_settings_local();
+
+  if (s_rosary_menu_layer) {
+    Layer *root = window_get_root_layer(s_rosary_window);
+    GRect bounds = layer_get_bounds(root);
+    layer_remove_from_parent(simple_menu_layer_get_layer(s_rosary_menu_layer));
+    simple_menu_layer_destroy(s_rosary_menu_layer);
+
+    prv_build_rosary_sub_items();
+    s_rosary_sub_section[0] = (SimpleMenuSection){
+      .title     = "Rosary",
+      .items     = s_rosary_sub_items,
+      .num_items = s_rosary_sub_count,
+    };
+    s_rosary_menu_layer = simple_menu_layer_create(bounds, s_rosary_window,
+      s_rosary_sub_section, 1, NULL);
+    // Rosary Mode is always the last item — recompute its index rather than reuse the
+    // stale one, since toggling the mode can add/remove the "Resume" row above it.
+    simple_menu_layer_set_selected_index(s_rosary_menu_layer, s_rosary_sub_count - 1, false);
+    layer_add_child(root, simple_menu_layer_get_layer(s_rosary_menu_layer));
+  }
+}
+
+/**
+ * @brief Window load handler: build and display the rosary sub-menu.
+ * @details Calls prv_build_rosary_sub_items() and creates the SimpleMenuLayer with a
+ *          single "Rosary" section containing the built items.
+ * @param window The rosary sub-menu window being loaded.
+ * @return void
+ */
 static void rosary_window_load(Window *window) {
   Layer *root = window_get_root_layer(window);
   GRect bounds = layer_get_bounds(root);
@@ -361,11 +583,26 @@ static void rosary_window_load(Window *window) {
   layer_add_child(root, simple_menu_layer_get_layer(s_rosary_menu_layer));
 }
 
+/**
+ * @brief Window unload handler: destroy the rosary sub-menu layer.
+ * @details Destroys s_rosary_menu_layer and nulls the pointer.  The window itself is
+ *          destroyed by the parent menu's window_unload handler.
+ * @param window The rosary sub-menu window being unloaded.
+ * @return void
+ */
 static void rosary_window_unload(Window *window) {
   simple_menu_layer_destroy(s_rosary_menu_layer);
   s_rosary_menu_layer = NULL;
 }
 
+/**
+ * @brief SimpleMenuLayer callback: push the rosary sub-menu window.
+ * @details Saves the current main menu position, creates the rosary sub-menu window
+ *          lazily on first call, then pushes it onto the window stack.
+ * @param index Unused item index.
+ * @param ctx   Unused context pointer.
+ * @return void
+ */
 static void open_rosary_menu(int index, void *ctx) {
   prv_save_menu_position();
   if (!s_rosary_window) {
@@ -382,102 +619,25 @@ static void open_rosary_menu(int index, void *ctx) {
 // The watch sends MESSAGE_KEY_ReadingsRequest with a YYYYMMDD string.
 // The phone (pkjs) fetches from Universalis and sends back
 // MESSAGE_KEY_ReadingsTitle and MESSAGE_KEY_ReadingsText.
-// We display the result in a simple card window.
+// Text is stored via lang_pack and displayed in the shared window_reader.
 
-// Reading result state — populated by AppMessage callback in main.c
-#define READINGS_BUF_SIZE 2048
-static char s_readings_title_buf[64];
-static char s_readings_text_buf[READINGS_BUF_SIZE];
-static bool s_readings_pending = false;  // waiting for phone response
+/** True while waiting for a readings response from the phone. */
+static bool s_readings_pending = false;
 
-// Readings card window state
-static Window     *s_readings_card_window;
-static TextLayer  *s_readings_card_title_layer;
-static TextLayer  *s_readings_card_text_layer;
-static ScrollLayer *s_readings_card_scroll;
-
-// Public: called from main.c when AppMessage arrives with readings data
+/**
+ * @brief Called by main.c when a daily readings response arrives from the phone.
+ * @details Passes the title and text to lang_readings_received() for caching, then
+ *          on non-aplite platforms signals the reader window that content is available.
+ * @param title Null-terminated readings title string.
+ * @param text  Null-terminated readings body text (may be NULL on error).
+ * @return void
+ */
 void menu_window_readings_received(const char *title, const char *text) {
   s_readings_pending = false;
-  snprintf(s_readings_title_buf, sizeof(s_readings_title_buf), "%s", title ? title : "");
-  snprintf(s_readings_text_buf,  sizeof(s_readings_text_buf),  "%s", text  ? text  : "");
-
-  if (s_readings_card_title_layer)
-    text_layer_set_text(s_readings_card_title_layer, s_readings_title_buf);
-  if (s_readings_card_text_layer)
-    text_layer_set_text(s_readings_card_text_layer, s_readings_text_buf);
-}
-
-static void readings_card_back_click(ClickRecognizerRef recognizer, void *ctx) {
-  window_stack_pop(true);
-}
-static void readings_card_click_config(void *ctx) {
-  window_single_click_subscribe(BUTTON_ID_BACK,   readings_card_back_click);
-  window_single_click_subscribe(BUTTON_ID_SELECT, readings_card_back_click);
-}
-
-#define READINGS_CARD_TITLE_H 24
-#define READINGS_CARD_TITLE_Y 4
-
-static void readings_card_window_load(Window *window) {
-  Layer *root = window_get_root_layer(window);
-  GRect bounds = layer_get_bounds(root);
-  int bw = bounds.size.w;
-  int bh = bounds.size.h;
-
-  window_set_background_color(window, GColorBlack);
-
-  // Title
-  s_readings_card_title_layer = text_layer_create(
-    GRect(2, READINGS_CARD_TITLE_Y, bw - 4, READINGS_CARD_TITLE_H));
-  text_layer_set_background_color(s_readings_card_title_layer, GColorClear);
-  text_layer_set_text_color(s_readings_card_title_layer, GColorWhite);
-  text_layer_set_font(s_readings_card_title_layer,
-    fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
-  text_layer_set_text_alignment(s_readings_card_title_layer, GTextAlignmentCenter);
-  text_layer_set_overflow_mode(s_readings_card_title_layer, GTextOverflowModeTrailingEllipsis);
-  text_layer_set_text(s_readings_card_title_layer, s_readings_title_buf);
-  layer_add_child(root, text_layer_get_layer(s_readings_card_title_layer));
-
-  int scroll_y = READINGS_CARD_TITLE_Y + READINGS_CARD_TITLE_H + 2;
-  int scroll_h = bh - scroll_y - 2;
-  int text_w   = bw - 4;
-
-  // Scrollable text
-  s_readings_card_scroll = scroll_layer_create(GRect(2, scroll_y, text_w, scroll_h));
-  layer_add_child(root, scroll_layer_get_layer(s_readings_card_scroll));
-
-  s_readings_card_text_layer = text_layer_create(GRect(0, 0, text_w, 4000));
-  text_layer_set_background_color(s_readings_card_text_layer, GColorClear);
-  text_layer_set_text_color(s_readings_card_text_layer, GColorWhite);
-  text_layer_set_font(s_readings_card_text_layer,
-    fonts_get_system_font(FONT_KEY_GOTHIC_18));
-  text_layer_set_overflow_mode(s_readings_card_text_layer, GTextOverflowModeWordWrap);
-  text_layer_set_text_alignment(s_readings_card_text_layer, GTextAlignmentLeft);
-  text_layer_set_text(s_readings_card_text_layer,
-    s_readings_pending ? "Loading..." : s_readings_text_buf);
-  scroll_layer_add_child(s_readings_card_scroll,
-    text_layer_get_layer(s_readings_card_text_layer));
-
-  // Measure and set content size
-  GSize content_size = graphics_text_layout_get_content_size(
-    text_layer_get_text(s_readings_card_text_layer),
-    fonts_get_system_font(FONT_KEY_GOTHIC_18),
-    GRect(0, 0, text_w, 4000),
-    GTextOverflowModeWordWrap, GTextAlignmentLeft);
-  scroll_layer_set_content_size(s_readings_card_scroll,
-    GSize(text_w, content_size.h + 4));
-
-  window_set_click_config_provider(window, readings_card_click_config);
-}
-
-static void readings_card_window_unload(Window *window) {
-  text_layer_destroy(s_readings_card_title_layer);
-  s_readings_card_title_layer = NULL;
-  text_layer_destroy(s_readings_card_text_layer);
-  s_readings_card_text_layer = NULL;
-  scroll_layer_destroy(s_readings_card_scroll);
-  s_readings_card_scroll = NULL;
+  lang_readings_received(title, text);
+#if !defined(PBL_PLATFORM_APLITE)
+  reader_window_prayer_received();
+#endif
 }
 
 // ── Send readings request to phone ────────────────────────────────────────────
@@ -486,6 +646,14 @@ static void readings_card_window_unload(Window *window) {
 #define MESSAGE_KEY_ReadingsRequest 10011
 #endif
 
+/**
+ * @brief Send a readings request for the given date to the phone via AppMessage.
+ * @details Formats the timestamp as a YYYYMMDD string, sets s_readings_pending, puts a
+ *          "Loading…" placeholder via lang_readings_received(), and sends
+ *          MESSAGE_KEY_ReadingsRequest over the AppMessage outbox.
+ * @param date_ts Unix timestamp of the day whose readings to fetch.
+ * @return void
+ */
 static void prv_request_readings(time_t date_ts) {
   // Format YYYYMMDD
   struct tm *t = localtime(&date_ts);
@@ -493,8 +661,7 @@ static void prv_request_readings(time_t date_ts) {
   strftime(date_str, sizeof(date_str), "%Y%m%d", t);
 
   s_readings_pending = true;
-  snprintf(s_readings_title_buf, sizeof(s_readings_title_buf), "Loading...");
-  s_readings_text_buf[0] = '\0';
+  lang_readings_received("Loading...", NULL);
 
   DictionaryIterator *iter;
   if (app_message_outbox_begin(&iter) == APP_MSG_OK) {
@@ -503,21 +670,30 @@ static void prv_request_readings(time_t date_ts) {
   }
 }
 
+/**
+ * @brief SimpleMenuLayer callback: request readings for the selected date and open the card window.
+ * @details Validates the index, calls prv_request_readings() with the stored timestamp,
+ *          prepares the reader window in readings mode, and pushes it on non-aplite platforms.
+ * @param index Index into s_date_items[] / s_date_times[]; must be 0–(READINGS_DATE_ITEMS-1).
+ * @param ctx   Unused context pointer.
+ * @return void
+ */
 static void date_item_selected(int index, void *ctx) {
   if (index < 0 || index >= READINGS_DATE_ITEMS) return;
   prv_request_readings(s_date_times[index]);
-
-  // Open reading card window
-  if (!s_readings_card_window) {
-    s_readings_card_window = window_create();
-    window_set_window_handlers(s_readings_card_window, (WindowHandlers){
-      .load   = readings_card_window_load,
-      .unload = readings_card_window_unload,
-    });
-  }
-  window_stack_push(s_readings_card_window, true);
+#if !defined(PBL_PLATFORM_APLITE)
+  reader_window_prepare_readings();
+  window_stack_push(reader_window_get(), true);
+#endif
 }
 
+/**
+ * @brief Window load handler: build the 7-day date picker menu for daily readings.
+ * @details Normalises today to midnight, then generates 7 date entries labelled
+ *          "DDD M/D/YY" for today through today+6 days, and creates the SimpleMenuLayer.
+ * @param window The daily readings window being loaded.
+ * @return void
+ */
 static void readings_window_load(Window *window) {
   Layer *root = window_get_root_layer(window);
   GRect bounds = layer_get_bounds(root);
@@ -554,11 +730,25 @@ static void readings_window_load(Window *window) {
   layer_add_child(root, simple_menu_layer_get_layer(s_readings_menu_layer));
 }
 
+/**
+ * @brief Window unload handler: destroy the daily readings menu layer.
+ * @details Destroys s_readings_menu_layer and sets it to NULL.
+ * @param window The daily readings window being unloaded.
+ * @return void
+ */
 static void readings_window_unload(Window *window) {
   simple_menu_layer_destroy(s_readings_menu_layer);
   s_readings_menu_layer = NULL;
 }
 
+/**
+ * @brief SimpleMenuLayer callback: push the daily readings date picker window.
+ * @details Saves the menu position, creates the readings window lazily on first call,
+ *          and pushes it onto the window stack.
+ * @param index Unused item index.
+ * @param ctx   Unused context pointer.
+ * @return void
+ */
 static void open_daily_readings(int index, void *ctx) {
   prv_save_menu_position();
   if (!s_readings_window) {
@@ -571,8 +761,17 @@ static void open_daily_readings(int index, void *ctx) {
   window_stack_push(s_readings_window, true);
 }
 
-// ── Prayer Drawer (not on B&W platforms) ─────────────────────────────────────
-#if !defined(PBL_PLATFORM_APLITE) && !defined(PBL_PLATFORM_DIORITE)
+// ── Prayer Drawer (not on aplite) ────────────────────────────────────────────
+#if !defined(PBL_PLATFORM_APLITE)
+/**
+ * @brief SimpleMenuLayer callback: open the selected prayer in the reader window.
+ * @details Resolves the entry at index in s_drawer_entries[]: if it is an extra prayer
+ *          calls reader_window_prepare_extra(); otherwise calls reader_window_prepare()
+ *          for the fixed PrayerType.  Then pushes the reader window.
+ * @param index Index into s_drawer_entries[]; must be 0–(s_drawer_item_count-1).
+ * @param ctx   Unused context pointer.
+ * @return void
+ */
 static void drawer_item_selected(int index, void *ctx) {
   if (index < 0 || index >= s_drawer_item_count) return;
   PrayerDrawerEntry *entry = &s_drawer_entries[index];
@@ -584,9 +783,31 @@ static void drawer_item_selected(int index, void *ctx) {
   window_stack_push(reader_window_get(), true);
 }
 
+/**
+ * @brief Window load handler: build and display the prayer drawer list.
+ * @details Heap-allocates s_drawer_entries, s_drawer_items, and s_drawer_section arrays
+ *          (freed in drawer_window_unload).  Populates entries via lang_build_prayer_drawer()
+ *          and creates the SimpleMenuLayer.  Pops the window immediately on malloc failure.
+ * @param window The prayer drawer window being loaded.
+ * @return void
+ */
 static void drawer_window_load(Window *window) {
   Layer *root = window_get_root_layer(window);
   GRect bounds = layer_get_bounds(root);
+
+  /* Allocate drawer arrays on the heap — freed in drawer_window_unload */
+  s_drawer_entries = (PrayerDrawerEntry *)malloc(DRAWER_MAX_ITEMS * sizeof(PrayerDrawerEntry));
+  s_drawer_items   = (SimpleMenuItem *)malloc(DRAWER_MAX_ITEMS * sizeof(SimpleMenuItem));
+  s_drawer_section = (SimpleMenuSection *)malloc(sizeof(SimpleMenuSection));
+
+  if (!s_drawer_entries || !s_drawer_items || !s_drawer_section) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "drawer_window_load: malloc failed");
+    free(s_drawer_entries); s_drawer_entries = NULL;
+    free(s_drawer_items);   s_drawer_items   = NULL;
+    free(s_drawer_section); s_drawer_section = NULL;
+    window_stack_pop(false);
+    return;
+  }
 
   s_drawer_item_count = lang_build_prayer_drawer(s_drawer_entries, DRAWER_MAX_ITEMS);
   for (int i = 0; i < s_drawer_item_count; i++) {
@@ -595,20 +816,39 @@ static void drawer_window_load(Window *window) {
       .callback = drawer_item_selected,
     };
   }
-  s_drawer_section[0] = (SimpleMenuSection){
+  *s_drawer_section = (SimpleMenuSection){
     .title     = lang_ui_all_rosary_prayers(),
     .items     = s_drawer_items,
     .num_items = s_drawer_item_count,
   };
-  s_drawer_layer = simple_menu_layer_create(bounds, window,
-    s_drawer_section, 1, NULL);
+  s_drawer_layer = simple_menu_layer_create(bounds, window, s_drawer_section, 1, NULL);
   layer_add_child(root, simple_menu_layer_get_layer(s_drawer_layer));
 }
 
+/**
+ * @brief Window unload handler: destroy the prayer drawer menu layer and free heap arrays.
+ * @details Destroys s_drawer_layer, then frees the three heap arrays allocated in
+ *          drawer_window_load (s_drawer_entries, s_drawer_items, s_drawer_section).
+ * @param window The prayer drawer window being unloaded.
+ * @return void
+ */
 static void drawer_window_unload(Window *window) {
   simple_menu_layer_destroy(s_drawer_layer);
+  s_drawer_layer = NULL;
+  free(s_drawer_entries); s_drawer_entries = NULL;
+  free(s_drawer_items);   s_drawer_items   = NULL;
+  free(s_drawer_section); s_drawer_section = NULL;
+  s_drawer_item_count = 0;
 }
 
+/**
+ * @brief SimpleMenuLayer callback: push the prayer drawer window.
+ * @details Saves the menu position, creates the drawer window lazily on first call,
+ *          and pushes it onto the window stack.
+ * @param index Unused item index.
+ * @param ctx   Unused context pointer.
+ * @return void
+ */
 static void open_prayer_drawer(int index, void *ctx) {
   prv_save_menu_position();
   if (!s_drawer_window) {
@@ -620,9 +860,17 @@ static void open_prayer_drawer(int index, void *ctx) {
   }
   window_stack_push(s_drawer_window, true);
 }
-#endif /* !PBL_PLATFORM_APLITE && !PBL_PLATFORM_DIORITE */
+#endif /* !PBL_PLATFORM_APLITE */
 
 // ── Main menu builder ─────────────────────────────────────────────────────────
+/**
+ * @brief Destroy and recreate the main SimpleMenuLayer with current state.
+ * @details Removes and destroys the existing s_menu_layer if present, then rebuilds all
+ *          sections (Rosary, Daily Readings, Prayer Drawer on non-aplite, Settings) with
+ *          current resume/mystery subtitles, and restores the saved selection index.
+ * @param window The main menu window.
+ * @return void
+ */
 static void prv_rebuild_menu(Window *window) {
   Layer *root = window_get_root_layer(window);
   GRect bounds = layer_get_bounds(root);
@@ -639,17 +887,18 @@ static void prv_rebuild_menu(Window *window) {
   if (can_resume) {
     MysteryType m  = (MysteryType)persist_read_int(PERSIST_KEY_MYSTERY);
     int seq        = persist_read_int(PERSIST_KEY_SEQ_INDEX);
-    const RosaryStep *step = &g_sequence[seq];
-    const char *mystery_short[] = { "Joyful", "Sorrowful", "Glorious", "Luminous" };
-    if (step->global_step == 1) {
+    RosaryStep step;
+    rosary_get_step((uint16_t)seq, &step);
+    const char * const *mystery_short = g_mystery_short_names;
+    if (step.chapter_index == 0) {
       snprintf(s_rosary_main_subtitle, sizeof(s_rosary_main_subtitle), "Resume: Introduction");
-    } else if (step->global_step == 7) {
+    } else if (step.chapter_index == ROSARY_NUM_CHAPTERS - 1) {
       snprintf(s_rosary_main_subtitle, sizeof(s_rosary_main_subtitle), "Resume: Conclusion");
     } else {
       snprintf(s_rosary_main_subtitle, sizeof(s_rosary_main_subtitle), "Resume: %s %d.%d",
                (m < MYSTERY_COUNT) ? mystery_short[m] : "?",
-               (int)step->global_step - 1,
-               (int)step->local_step + 1);
+               (int)step.chapter_index,
+               (int)step.local_step + 1);
     }
   } else {
     snprintf(s_rosary_main_subtitle, sizeof(s_rosary_main_subtitle), "%s",
@@ -680,8 +929,8 @@ static void prv_rebuild_menu(Window *window) {
 
   int next_section = 2;
 
-#if !defined(PBL_PLATFORM_APLITE) && !defined(PBL_PLATFORM_DIORITE)
-  // Section 2: Prayer Drawer (color only)
+#if !defined(PBL_PLATFORM_APLITE)
+  /* Section 2: Prayer Drawer (all platforms except aplite, including diorite) */
   s_ref_items[0] = (SimpleMenuItem){
     .title    = "Prayer Drawer",
     .subtitle = "All Rosary prayers",
@@ -716,20 +965,73 @@ static void prv_rebuild_menu(Window *window) {
 }
 
 // ── Main Menu window ──────────────────────────────────────────────────────────
+/**
+ * @brief Window load handler: perform the first build of the main menu.
+ * @details Delegates entirely to prv_rebuild_menu().
+ * @param window The main menu window being loaded.
+ * @return void
+ */
 static void window_load(Window *window) {
   prv_rebuild_menu(window);
 }
 
+/**
+ * @brief Window appear handler: update the Rosary subtitle and mark the menu layer dirty.
+ * @details Refreshes the resume/mystery subtitle string in s_rosary_main_subtitle without
+ *          rebuilding the full menu, then marks the layer dirty for redraw.  Falls back to
+ *          prv_rebuild_menu() if s_menu_layer was destroyed while hidden.
+ * @param window The main menu window reappearing.
+ * @return void
+ */
 static void window_appear(Window *window) {
+  /* Only rebuild on appear if tracker or reader may have changed rosary state.
+     window_load handles first build; here we only update the subtitle which
+     reflects the resume state and today's mystery. */
+  Layer *root = window_get_root_layer(window);
+  GRect bounds = layer_get_bounds(root);
+
+  bool can_resume = persist_exists(PERSIST_KEY_HAS_STATE);
+  if (can_resume) {
+    MysteryType m  = (MysteryType)persist_read_int(PERSIST_KEY_MYSTERY);
+    int seq        = persist_read_int(PERSIST_KEY_SEQ_INDEX);
+    RosaryStep step;
+    rosary_get_step((uint16_t)seq, &step);
+    if (step.chapter_index == 0) {
+      snprintf(s_rosary_main_subtitle, sizeof(s_rosary_main_subtitle), "Resume: Introduction");
+    } else if (step.chapter_index == ROSARY_NUM_CHAPTERS - 1) {
+      snprintf(s_rosary_main_subtitle, sizeof(s_rosary_main_subtitle), "Resume: Conclusion");
+    } else {
+      snprintf(s_rosary_main_subtitle, sizeof(s_rosary_main_subtitle), "Resume: %s %d.%d",
+               (m < MYSTERY_COUNT) ? g_mystery_short_names[m] : "?",
+               (int)step.chapter_index,
+               (int)step.local_step + 1);
+    }
+  } else {
+    snprintf(s_rosary_main_subtitle, sizeof(s_rosary_main_subtitle), "%s",
+             get_day_mystery_label());
+  }
+
+  if (s_menu_layer) {
+    layer_mark_dirty(simple_menu_layer_get_layer(s_menu_layer));
+    return;
+  }
   prv_rebuild_menu(window);
+  (void)bounds;
 }
 
+/**
+ * @brief Window unload handler: destroy all menu layers and child windows.
+ * @details Destroys s_menu_layer plus all lazily-created child windows: drawer, settings,
+ *          rosary sub-menu, and readings windows.  Sets all pointers to NULL.
+ * @param window The main menu window being unloaded.
+ * @return void
+ */
 static void window_unload(Window *window) {
   if (s_menu_layer) {
     simple_menu_layer_destroy(s_menu_layer);
     s_menu_layer = NULL;
   }
-#if !defined(PBL_PLATFORM_APLITE) && !defined(PBL_PLATFORM_DIORITE)
+#if !defined(PBL_PLATFORM_APLITE)
   if (s_drawer_window) {
     window_destroy(s_drawer_window);
     s_drawer_window = NULL;
@@ -747,13 +1049,15 @@ static void window_unload(Window *window) {
     window_destroy(s_readings_window);
     s_readings_window = NULL;
   }
-  if (s_readings_card_window) {
-    window_destroy(s_readings_card_window);
-    s_readings_card_window = NULL;
-  }
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────
+/**
+ * @brief Create the main menu window and register its handlers.
+ * @details Creates the Pebble Window with load, appear, and unload handlers.
+ *          Does not push the window; caller must do that via menu_window_get().
+ * @return void
+ */
 void menu_window_create(void) {
   s_window = window_create();
   window_set_window_handlers(s_window, (WindowHandlers){
@@ -763,6 +1067,12 @@ void menu_window_create(void) {
   });
 }
 
+/**
+ * @brief Destroy the main menu window and free its resources.
+ * @details Destroys the window if it exists and sets the pointer to NULL.
+ *          Safe to call even if the window was never created.
+ * @return void
+ */
 void menu_window_destroy(void) {
   if (s_window) {
     window_destroy(s_window);
@@ -770,6 +1080,11 @@ void menu_window_destroy(void) {
   }
 }
 
+/**
+ * @brief Return the main menu Window pointer.
+ * @details Valid between menu_window_create() and menu_window_destroy().
+ * @return Pointer to the main menu Window, or NULL if not yet created.
+ */
 Window *menu_window_get(void) {
   return s_window;
 }

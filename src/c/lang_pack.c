@@ -3,6 +3,8 @@
 #include <string.h>
 #include <stdlib.h>
 
+#define USE_HARDCODED_STRINGS  /* comment this out to use phone download */
+
 // ════════════════════════════════════════════════════════════════════════════
 //  lang_pack.c  —  Language Pack Abstraction Layer  (Option A: uncompressed)
 //
@@ -51,75 +53,43 @@
 //    70  prayers.closing_dialogue.text
 //    71  prayers.litany_of_loreto.title
 //    72  prayers.litany_of_loreto.text
-//    73  extra_prayers[0].title   (Apostles' Creed)
-//    74  extra_prayers[0].text
-//    … up to LANG_PACK_MAX_EXTRA_PRAYERS extra prayers
+//    73  prayers.apostles_creed.title
+//    74  prayers.apostles_creed.text
+//    75+ extra_prayers[0].title/text … up to LANG_PACK_MAX_EXTRA_PRAYERS extra prayers
 //
 // ════════════════════════════════════════════════════════════════════════════
 
-// ── String index constants (must match JS serialiser order) ──────────────────
+// ── Shared: blob prayer index enum and prayer-type map (used by both paths) ───
 
-#define IDX_UI_INTRODUCTION       0
-#define IDX_UI_CONCLUSION         1
-#define IDX_UI_PAUSE_REFLECTION   2
-#define IDX_UI_RESUME             3
-#define IDX_UI_TODAY_MYSTERY      4
-#define IDX_UI_ROSARY             5
-#define IDX_UI_PRAYER_DRAWER      6
-#define IDX_UI_ALL_ROSARY_PRAYERS 7
-#define IDX_UI_DAYS_BASE          8   /* days[0..6] → indices 8..14 */
-
-#define IDX_MYSTERY_BASE          15  /* 4 families × (name+short + 5×(name+intro)) */
-                                      /* = 4 × (2 + 10) = 48 strings */
-#define IDX_MYSTERY_FAMILY_STRIDE 12  /* per family: name, short, 5×(name+intro) */
-
-/* family f, mystery m: */
-#define IDX_MYSTERY_NAME(f,m)  (IDX_MYSTERY_BASE + (f)*IDX_MYSTERY_FAMILY_STRIDE + 2 + (m)*2)
-#define IDX_MYSTERY_INTRO(f,m) (IDX_MYSTERY_BASE + (f)*IDX_MYSTERY_FAMILY_STRIDE + 2 + (m)*2 + 1)
-#define IDX_FAMILY_NAME(f)     (IDX_MYSTERY_BASE + (f)*IDX_MYSTERY_FAMILY_STRIDE)
-#define IDX_FAMILY_SHORT(f)    (IDX_MYSTERY_BASE + (f)*IDX_MYSTERY_FAMILY_STRIDE + 1)
-
-/* 15 + 4×12 = 63 → prayers start at 63 */
-#define IDX_PRAYERS_BASE       63
-
-/* Prayer order in the blob (must match JS): */
+/** Ordering of fixed prayers within the data blob (matches JS serialiser). */
 typedef enum {
-  BLOB_PRAYER_SIGN_OF_CROSS = 0,
-  BLOB_PRAYER_OPENING_INVOCATION,
-  BLOB_PRAYER_GLORY_BE,
-  BLOB_PRAYER_OUR_FATHER,
-  BLOB_PRAYER_HAIL_MARY,
-  BLOB_PRAYER_FATIMA,
-  BLOB_PRAYER_HAIL_HOLY_QUEEN,
-  BLOB_PRAYER_CLOSING_DIALOGUE,
-  BLOB_PRAYER_LITANY_OF_LORETO,
-  BLOB_PRAYER_COUNT
+  BLOB_PRAYER_SIGN_OF_CROSS = 0, /**< Sign of the Cross */
+  BLOB_PRAYER_OPENING_INVOCATION, /**< O God, Come to My Aid */
+  BLOB_PRAYER_GLORY_BE,           /**< Glory Be */
+  BLOB_PRAYER_OUR_FATHER,         /**< Our Father */
+  BLOB_PRAYER_HAIL_MARY,          /**< Hail Mary */
+  BLOB_PRAYER_FATIMA,             /**< Fatima Prayer */
+  BLOB_PRAYER_HAIL_HOLY_QUEEN,    /**< Hail Holy Queen */
+  BLOB_PRAYER_CLOSING_DIALOGUE,   /**< Closing Dialogue */
+  BLOB_PRAYER_LITANY_OF_LORETO,   /**< Litany of Loreto */
+  BLOB_PRAYER_APOSTLES_CREED,     /**< Apostles' Creed */
+  BLOB_PRAYER_COUNT               /**< Sentinel — number of fixed blob prayers */
 } BlobPrayerIndex;
 
-/* Map PrayerType → BlobPrayerIndex (-1 = not a stored prayer) */
+/** Maps PrayerType → BlobPrayerIndex; -1 means the prayer has no blob entry. */
 static const int8_t s_prayer_to_blob[PRAYER_COUNT] = {
   [PRAYER_SIGN_OF_CROSS]      = BLOB_PRAYER_SIGN_OF_CROSS,
   [PRAYER_OPENING_INVOCATION] = BLOB_PRAYER_OPENING_INVOCATION,
   [PRAYER_GLORY_BE]           = BLOB_PRAYER_GLORY_BE,
-  [PRAYER_ANNOUNCE_MYSTERY]   = -1,  /* not stored; use lang_mystery_intro() */
+  [PRAYER_ANNOUNCE_MYSTERY]   = -1,  /**< not stored; use lang_mystery_intro() */
   [PRAYER_OUR_FATHER]         = BLOB_PRAYER_OUR_FATHER,
   [PRAYER_HAIL_MARY]          = BLOB_PRAYER_HAIL_MARY,
   [PRAYER_FATIMA]             = BLOB_PRAYER_FATIMA,
   [PRAYER_HAIL_HOLY_QUEEN]    = BLOB_PRAYER_HAIL_HOLY_QUEEN,
   [PRAYER_CLOSING_DIALOGUE]   = BLOB_PRAYER_CLOSING_DIALOGUE,
   [PRAYER_LITANY_OF_LORETO]   = BLOB_PRAYER_LITANY_OF_LORETO,
+  [PRAYER_APOSTLES_CREED]     = BLOB_PRAYER_APOSTLES_CREED,
 };
-
-#define IDX_PRAYER_TITLE(bp)  (IDX_PRAYERS_BASE + (bp)*2)
-#define IDX_PRAYER_TEXT(bp)   (IDX_PRAYERS_BASE + (bp)*2 + 1)
-
-/* extra_prayers follow immediately: IDX_PRAYERS_BASE + BLOB_PRAYER_COUNT*2 */
-#define IDX_EXTRA_BASE        (IDX_PRAYERS_BASE + BLOB_PRAYER_COUNT * 2)
-#define IDX_EXTRA_TITLE(i)    (IDX_EXTRA_BASE + (i)*2)
-#define IDX_EXTRA_TEXT(i)     (IDX_EXTRA_BASE + (i)*2 + 1)
-
-#define LANG_PACK_MAX_EXTRA_PRAYERS 8
-#define LANG_PACK_FIXED_STRINGS     (IDX_EXTRA_BASE)  /* 63 + 9*2 = 81 */
 
 // ════════════════════════════════════════════════════════════════════════════
 //  USE_HARDCODED_STRINGS — compile-time fallback (English American)
@@ -131,12 +101,11 @@ static const int8_t s_prayer_to_blob[PRAYER_COUNT] = {
 //  Leave undefined to use the phone-download path (AppMessage chunk transfer).
 // ════════════════════════════════════════════════════════════════════════════
 
-#define USE_HARDCODED_STRINGS  /* comment this out to use phone download */
-
 #ifdef USE_HARDCODED_STRINGS
 
 // ── Hardcoded English American strings ───────────────────────────────────────
 
+/** Localised UI label strings, indexed by LANG_UI_* constants. */
 static const char * const s_hc_ui[] = {
   /* 0 introduction      */ "Introduction",
   /* 1 conclusion        */ "Conclusion",
@@ -148,13 +117,16 @@ static const char * const s_hc_ui[] = {
   /* 7 all_rosary_prayers*/ "All Rosary Prayers",
 };
 
+/** Localised day name strings, indexed 0 (Sunday) through 6 (Saturday). */
 static const char * const s_hc_days[] = {
   "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
 };
 
-/* family × { name, short, mystery0_name, mystery0_intro, …mystery4 } */
-/* On B&W platforms (aplite/diorite) the Reader is disabled, so we strip the
-   long intro texts to stay within the 24 KB APP flash region. */
+/**
+ * Mystery strings per family: [family][0]=name, [1]=short, [2+i*2]=mystery_name,
+ * [3+i*2]=mystery_intro for i in 0..4.
+ * On B&W platforms intro texts are stripped to stay within 24 KB flash.
+ */
 #if defined(PBL_PLATFORM_APLITE)
 #define _MI(s) ""   /* mystery intro: empty on B&W */
 #else
@@ -220,8 +192,10 @@ static const char * const s_hc_mysteries[4][12] = {
 };
 #undef _MI
 
-/* prayer title + text, in BLOB_PRAYER_* order */
-/* On B&W platforms the Reader is disabled; strip prayer texts to save flash. */
+/**
+ * Prayer strings per BLOB_PRAYER_* index: [bp][0]=title, [bp][1]=text.
+ * On B&W platforms prayer texts are stripped to save flash.
+ */
 #if defined(PBL_PLATFORM_APLITE) || defined(PBL_PLATFORM_DIORITE)
 #define _PT(s) ""   /* prayer text: empty on B&W */
 #else
@@ -274,12 +248,22 @@ static const char * const s_hc_prayers[BLOB_PRAYER_COUNT][2] = {
     "V. Pray for us, O holy Mother of God.\n"
     "R. That we may be made worthy of the promises of Christ.\n"
     "Grant, O Lord God, we beseech Thee, that we Thy servants may rejoice in continual health of mind and body; and, through the glorious intercession of Blessed Mary ever Virgin, may be freed from present sorrow, and enjoy eternal gladness. Through Christ our Lord. Amen.") },
+  { "Apostles' Creed",
+    _PT("I believe in God, the Father almighty, Creator of heaven and earth, and in Jesus Christ, His only Son, our Lord, who was conceived by the Holy Spirit, born of the Virgin Mary, suffered under Pontius Pilate, was crucified, died and was buried; He descended into hell; on the third day He rose again from the dead; He ascended into heaven, and is seated at the right hand of God the Father almighty; from there He will come to judge the living and the dead. I believe in the Holy Spirit, the holy catholic Church, the communion of saints, the forgiveness of sins, the resurrection of the body, and life everlasting. Amen.") },
 };
 #undef _PT
 
 // ── Hardcoded API implementations ─────────────────────────────────────────────
 
+/** @brief Returns true; the hardcoded pack is always available. @return true */
 bool lang_pack_is_available(void)       { return true; }
+/**
+ * @brief Initialise the language system; loads the lang list from persist if present.
+ * @details Reads the pipe-delimited language list from LANG_LIST_PERSIST_KEY so the
+ *          settings menu can show available languages before the phone reconnects.
+ *          In the hardcoded path no blob loading is needed; strings are compile-time.
+ * @return void
+ */
 void lang_pack_init(void) {
   /* Still load the lang list from persist so the settings menu can show
      available languages sent by the phone. */
@@ -290,49 +274,110 @@ void lang_pack_init(void) {
   }
 }
 void lang_pack_deinit(void)             { }
-void lang_pack_erase_data(void)         { }
-bool lang_pack_write_chunk(uint8_t i, const uint8_t *d, uint16_t l) { (void)i;(void)d;(void)l; return true; }
-void lang_pack_write_header(const LangPackHeader *h) { (void)h; }
-bool lang_pack_validate_crc(void)       { return true; }
-void lang_pack_commit(void)             { }
 void lang_pack_release_cold(void)       { }
 
-const char *lang_ui(const char *key) {
-  if (strcmp(key, "introduction")        == 0) return s_hc_ui[0];
-  if (strcmp(key, "conclusion")          == 0) return s_hc_ui[1];
-  if (strcmp(key, "pause_reflection")    == 0) return s_hc_ui[2];
-  if (strcmp(key, "resume")              == 0) return s_hc_ui[3];
-  if (strcmp(key, "today_mystery")       == 0) return s_hc_ui[4];
-  if (strcmp(key, "rosary")              == 0) return s_hc_ui[5];
-  if (strcmp(key, "prayer_drawer")       == 0) return s_hc_ui[6];
-  if (strcmp(key, "all_rosary_prayers")  == 0) return s_hc_ui[7];
-  return "";
+/** @brief No-op in hardcoded path; always returns false (no blob needed). @return false */
+bool lang_meta_received(const uint8_t *d, uint16_t l) { (void)d;(void)l; return false; }
+/** @brief Prayer ID encoding — same formula works in both paths. */
+int32_t lang_prayer_id_fixed(PrayerType type)                          { return (int32_t)type; }
+/** @brief Prayer ID encoding for mystery intro. */
+int32_t lang_prayer_id_mystery(MysteryType family, int mystery_index)  { return (int32_t)(100 + (int)family * 10 + mystery_index); }
+/** @brief Prayer ID encoding for extra prayer. */
+int32_t lang_prayer_id_extra(int extra_index)                          { return (int32_t)(200 + extra_index); }
+/** @brief Prayer ID encoding for daily readings. */
+int32_t lang_prayer_id_readings(void)                                  { return 300; }
+/** @brief No-op in hardcoded path. */
+void lang_prayer_cache_received(int32_t id, const char *t)  { (void)id;(void)t; }
+/** @brief No-op in hardcoded path. */
+void lang_prayer_cache_failed(int32_t id)                   { (void)id; }
+/** @brief No-op in hardcoded path. */
+void lang_prayer_set_pending(int32_t id)                    { (void)id; }
+/** @brief Always false in hardcoded path. @return false */
+bool lang_prayer_fetch_in_flight(void)                      { return false; }
+
+/**
+ * @brief Return a localised UI string by integer index (hardcoded path).
+ * @details Indexes into the compile-time s_hc_ui[] array.  Out-of-range indices
+ *          return an empty string rather than crashing.
+ * @param idx LANG_UI_* index constant (0–7).
+ * @return Pointer to the hardcoded string, or "" if out of range.
+ */
+const char *lang_ui(int idx) {
+  if (idx < 0 || idx >= (int)(sizeof(s_hc_ui) / sizeof(s_hc_ui[0]))) return "";
+  return s_hc_ui[idx];
 }
+/**
+ * @brief Return the localised day name for a given weekday (hardcoded path).
+ * @details Indexes into the compile-time s_hc_days[] array ("Sunday"…"Saturday").
+ * @param wday Weekday index 0–6 (0 = Sunday).
+ * @return Pointer to the day name string, or "" if out of range.
+ */
 const char *lang_ui_day(int wday) {
   if (wday < 0 || wday > 6) return "";
   return s_hc_days[wday];
 }
 
+/** @brief Return the full family name for a mystery (hardcoded path).
+ *  @details Indexes s_hc_mysteries[f][0]; returns "" if f >= 4.
+ *  @param f MysteryType (0–3). @return Family name string. */
 const char *lang_mystery_family_name(MysteryType f)  { return (f<4) ? s_hc_mysteries[f][0] : ""; }
+/** @brief Return the short family name for a mystery (hardcoded path).
+ *  @details Indexes s_hc_mysteries[f][1]; returns "" if f >= 4.
+ *  @param f MysteryType (0–3). @return Short name string. */
 const char *lang_mystery_family_short(MysteryType f) { return (f<4) ? s_hc_mysteries[f][1] : ""; }
+/** @brief Return the individual mystery name (hardcoded path).
+ *  @details Indexes s_hc_mysteries[f][2+m*2]; returns "" if f>=4 or m out of range.
+ *  @param f MysteryType (0–3). @param m Mystery index 0–4. @return Mystery name string. */
 const char *lang_mystery_name(MysteryType f, int m)  { return (f<4&&m>=0&&m<5) ? s_hc_mysteries[f][2+m*2]   : ""; }
+/** @brief Return the mystery scripture intro text (hardcoded path).
+ *  @details Indexes s_hc_mysteries[f][2+m*2+1]; on aplite always returns "" (_MI macro).
+ *  @param f MysteryType (0–3). @param m Mystery index 0–4. @return Intro text string. */
 const char *lang_mystery_intro(MysteryType f, int m) { return (f<4&&m>=0&&m<5) ? s_hc_mysteries[f][2+m*2+1] : ""; }
 
+/**
+ * @brief Return the localised title for a prayer (hardcoded path).
+ * @details Maps PrayerType → BlobPrayerIndex via s_prayer_to_blob[], then returns
+ *          s_hc_prayers[bi][0].  PRAYER_ANNOUNCE_MYSTERY returns "Mystery".
+ * @param p PrayerType to look up.
+ * @return Prayer title string, or "" if the prayer type has no blob entry.
+ */
 const char *lang_prayer_title(PrayerType p) {
   if (p == PRAYER_ANNOUNCE_MYSTERY) return "Mystery";
   const int8_t bi = s_prayer_to_blob[p];
   return (bi >= 0) ? s_hc_prayers[bi][0] : "";
 }
+/**
+ * @brief Return the full text for a prayer (hardcoded path).
+ * @details Maps PrayerType → BlobPrayerIndex via s_prayer_to_blob[], then returns
+ *          s_hc_prayers[bi][1].  On aplite and diorite texts are empty (_PT macro).
+ *          PRAYER_ANNOUNCE_MYSTERY always returns "".
+ * @param p PrayerType to look up.
+ * @return Prayer text string (may be "" on B&W), or "" if not found.
+ */
 const char *lang_prayer_text(PrayerType p) {
   if (p == PRAYER_ANNOUNCE_MYSTERY) return "";
   const int8_t bi = s_prayer_to_blob[p];
   return (bi >= 0) ? s_hc_prayers[bi][1] : "";
 }
 
+/** @brief Return PRAYER_COUNT - 1; hardcoded path has no extra prayers. @return PRAYER_COUNT - 1 */
+int  lang_prayer_count(void)                   { return PRAYER_COUNT - 1; }
+/** @brief Return 0; hardcoded path has no extra prayers. @return 0 */
 int  lang_extra_prayer_count(void)             { return 0; }
+/** @brief Return ""; hardcoded path has no extra prayers. @param i Unused. @return "" */
 const char *lang_extra_prayer_title(int i)     { (void)i; return ""; }
+/** @brief Return ""; hardcoded path has no extra prayers. @param i Unused. @return "" */
 const char *lang_extra_prayer_text(int i)      { (void)i; return ""; }
 
+/**
+ * @brief Populate a prayer drawer entries array for the hardcoded path.
+ * @details Iterates BLOB_PRAYER_COUNT slots in blob order, reverse-maps each to a
+ *          PrayerType, and skips PRAYER_ANNOUNCE_MYSTERY.  Does not sort (presentation
+ *          order matches blob order).  No extra prayers exist in the hardcoded path.
+ * @param out         Caller-allocated output array of PrayerDrawerEntry.
+ * @param max_entries Maximum number of entries to write.
+ * @return Number of entries written.
+ */
 int lang_build_prayer_drawer(PrayerDrawerEntry *out, int max_entries) {
   int n = 0;
   for (int bi = 0; bi < BLOB_PRAYER_COUNT && n < max_entries; bi++) {
@@ -350,10 +395,19 @@ int lang_build_prayer_drawer(PrayerDrawerEntry *out, int max_entries) {
   return n;
 }
 
-/* Re-use the same lang list storage as the download path */
+/** Cached language list received from the phone (hardcoded path). */
 static LangListEntry s_hc_lang_list[LANG_LIST_MAX];
+/** Number of valid entries in s_hc_lang_list. */
 static int           s_hc_lang_list_count = 0;
 
+/**
+ * @brief Parse a pipe-delimited language list and persist it (hardcoded path).
+ * @details Parses pairs of "code|name" tokens from the string into s_hc_lang_list[],
+ *          up to LANG_LIST_MAX entries, then persists the raw string to LANG_LIST_PERSIST_KEY
+ *          so the list survives app restarts.
+ * @param pipe_delimited Pipe-delimited list: "en-us|English (American)|la|Latin|…"
+ * @return void
+ */
 void lang_list_update(const char *pipe_delimited) {
   s_hc_lang_list_count = 0;
   if (!pipe_delimited || !pipe_delimited[0]) return;
@@ -375,9 +429,18 @@ void lang_list_update(const char *pipe_delimited) {
   }
   persist_write_string(LANG_LIST_PERSIST_KEY, pipe_delimited);
 }
+/**
+ * @brief Return the number of known languages (hardcoded path; at least 1).
+ * @return Count of languages, minimum 1 (English fallback).
+ */
 int lang_list_count(void) {
   return s_hc_lang_list_count > 0 ? s_hc_lang_list_count : 1;
 }
+/**
+ * @brief Return the nth language list entry (hardcoded path).
+ * @param i Zero-based index.
+ * @return Pointer to LangListEntry, or a static English fallback for index 0.
+ */
 const LangListEntry *lang_list_get(int i) {
   if (s_hc_lang_list_count > 0) {
     return (i >= 0 && i < s_hc_lang_list_count) ? &s_hc_lang_list[i] : NULL;
@@ -385,49 +448,123 @@ const LangListEntry *lang_list_get(int i) {
   static const LangListEntry fallback = { "en-us", "English (American)" };
   return (i == 0) ? &fallback : NULL;
 }
+/** @brief Return 0; hardcoded path always uses the first (only) language. @return 0 */
 int  lang_list_find_current(void) { return 0; }
+/**
+ * @brief Return the stored language pack version (hardcoded path).
+ * @details Always returns 1; the hardcoded pack has no persistent header.
+ * @return uint8_t pack version = 1.
+ */
 uint8_t lang_pack_stored_version(void) { return 1; }
 
 #else  /* USE_HARDCODED_STRINGS not defined — use phone download path */
 
+// ── String index constants (must match JS serialiser order) ──────────────────
+// These are only needed by the download path (prv_get_string calls).
+
+#define IDX_UI_INTRODUCTION       0   /**< ui.introduction */
+#define IDX_UI_CONCLUSION         1   /**< ui.conclusion */
+#define IDX_UI_PAUSE_REFLECTION   2   /**< ui.pause_reflection */
+#define IDX_UI_RESUME             3   /**< ui.resume */
+#define IDX_UI_TODAY_MYSTERY      4   /**< ui.today_mystery */
+#define IDX_UI_ROSARY             5   /**< ui.rosary */
+#define IDX_UI_PRAYER_DRAWER      6   /**< ui.prayer_drawer */
+#define IDX_UI_ALL_ROSARY_PRAYERS 7   /**< ui.all_rosary_prayers */
+#define IDX_UI_DAYS_BASE          8   /**< days[0..6] → indices 8..14 */
+
+#define IDX_MYSTERY_BASE          15  /**< 4 families × (name+short + 5×(name+intro)) = 48 strings */
+#define IDX_MYSTERY_FAMILY_STRIDE 12  /**< strings per family: name, short, 5×(name+intro) */
+
+/** Blob index for the name of mystery m within family f. */
+#define IDX_MYSTERY_NAME(f,m)  (IDX_MYSTERY_BASE + (f)*IDX_MYSTERY_FAMILY_STRIDE + 2 + (m)*2)
+/** Blob index for the scripture intro of mystery m within family f. */
+#define IDX_MYSTERY_INTRO(f,m) (IDX_MYSTERY_BASE + (f)*IDX_MYSTERY_FAMILY_STRIDE + 2 + (m)*2 + 1)
+/** Blob index for the full family name of family f. */
+#define IDX_FAMILY_NAME(f)     (IDX_MYSTERY_BASE + (f)*IDX_MYSTERY_FAMILY_STRIDE)
+/** Blob index for the short family name of family f. */
+#define IDX_FAMILY_SHORT(f)    (IDX_MYSTERY_BASE + (f)*IDX_MYSTERY_FAMILY_STRIDE + 1)
+
+/** First blob index for prayer strings (15 + 4×12 = 63). */
+#define IDX_PRAYERS_BASE       63
+
+/** Blob index for the title of blob-prayer bp. */
+#define IDX_PRAYER_TITLE(bp)  (IDX_PRAYERS_BASE + (bp)*2)
+/** Blob index for the full text of blob-prayer bp. */
+#define IDX_PRAYER_TEXT(bp)   (IDX_PRAYERS_BASE + (bp)*2 + 1)
+
+/** First blob index for extra_prayer strings (follows fixed prayer pairs). */
+#define IDX_EXTRA_BASE        (IDX_PRAYERS_BASE + BLOB_PRAYER_COUNT * 2)
+/** Blob index for the title of extra prayer i. */
+#define IDX_EXTRA_TITLE(i)    (IDX_EXTRA_BASE + (i)*2)
+/** Blob index for the full text of extra prayer i. */
+#define IDX_EXTRA_TEXT(i)     (IDX_EXTRA_BASE + (i)*2 + 1)
+
+/** Maximum number of extra_prayers supported in one pack. */
+#define LANG_PACK_MAX_EXTRA_PRAYERS 8
+/** Number of fixed blob strings before extra_prayers begin (63 + 9×2 = 81). */
+#define LANG_PACK_FIXED_STRINGS     (IDX_EXTRA_BASE)
+
+// ── Hot prayer cache ──────────────────────────────────────────────────────────
+
+/**
+ * PrayerTypes that are always kept resident in RAM after first receive.
+ * Prayers fetched more than once per rosary session benefit from hot caching.
+ */
+static const PrayerType s_hot_prayer_types[] = {
+  PRAYER_OUR_FATHER,
+  PRAYER_HAIL_MARY,
+  PRAYER_GLORY_BE,
+  PRAYER_FATIMA,
+};
+/** Number of hot prayer slots. */
+#define HOT_PRAYER_COUNT ((int)(sizeof(s_hot_prayer_types)/sizeof(s_hot_prayer_types[0])))
+
+/** Malloc'd text buffers for each hot prayer; NULL until first receive. */
+static char *s_hot_prayer_texts[HOT_PRAYER_COUNT];
+
 // ── Internal state ────────────────────────────────────────────────────────────
 
-/* Raw data blob loaded from persist */
-static uint8_t  *s_blob         = NULL;   /* malloc'd at init, freed at deinit */
+/** Raw metadata blob malloc'd from persist at init; freed at deinit. */
+static uint8_t  *s_blob         = NULL;
+/** Byte length of the loaded blob. */
 static uint16_t  s_blob_len     = 0;
+/** Total number of strings in the blob's offset table. */
 static uint16_t  s_num_strings  = 0;
+/** Number of extra_prayers present in the current pack. */
 static int       s_extra_count  = 0;
 
-/* Hot string cache (pointers into s_blob) */
-static const char *s_hot_our_father  = NULL;
-static const char *s_hot_hail_mary   = NULL;
-static const char *s_hot_glory_be    = NULL;
+/** Cold string buffer: holds ONE non-hot prayer at a time; malloc'd on receive. */
+static char     *s_cold_buf     = NULL;
 
-/* Cold string buffer (malloc/free per Reader open/close) */
-static char     *s_cold_buf    = NULL;
+/**
+ * Pending prayer ID currently in flight or last received into s_cold_buf.
+ * -1 means no pending prayer.
+ */
+static int32_t   s_pending_prayer_id = -1;
+/** True while a prayer request has been sent and no response or error received yet. */
+static bool      s_fetch_in_flight   = false;
 
-/* Language list */
+/** Cached language list received from the phone (download path). */
 static LangListEntry s_lang_list[LANG_LIST_MAX];
+/** Number of valid entries in s_lang_list. */
 static int           s_lang_list_count = 0;
 
-/* Fallback empty string */
+/** Fallback empty string returned when a requested string is unavailable. */
 static const char s_empty[] = "";
-
-// ── CRC32 ─────────────────────────────────────────────────────────────────────
-
-static uint32_t prv_crc32_byte(uint32_t crc, uint8_t byte) {
-  crc ^= byte;
-  for (int i = 0; i < 8; i++) {
-    crc = (crc >> 1) ^ (crc & 1 ? 0xEDB88320u : 0u);
-  }
-  return crc;
-}
 
 
 // ── Blob access ───────────────────────────────────────────────────────────────
 
 /* Return pointer to string at index idx within the loaded blob.
    Returns s_empty if blob not loaded or index out of range. */
+/**
+ * @brief Return a pointer to the string at index idx within the loaded blob.
+ * @details The blob starts with a uint16_t offset table (s_num_strings entries).  Each
+ *          entry is a byte offset relative to the end of the offset table.  This function
+ *          validates the index and offset bounds before returning the pointer.
+ * @param idx String index into the offset table (0–s_num_strings-1).
+ * @return Pointer to the null-terminated string inside the blob, or s_empty if unavailable.
+ */
 static const char *prv_get_string(uint16_t idx) {
   if (!s_blob || idx >= s_num_strings) return s_empty;
 
@@ -443,6 +580,16 @@ static const char *prv_get_string(uint16_t idx) {
 
 // ── Blob loading from persist ─────────────────────────────────────────────────
 
+/**
+ * @brief Load the language pack metadata blob from persistent storage into RAM.
+ *
+ * The new protocol stores the entire blob in a single persist key
+ * (LANG_PACK_KEY_DATA_BASE = 11).  The blob contains UI strings, day names,
+ * mystery names/shorts, mystery titles, and prayer titles — but NOT prayer
+ * texts (those are fetched on demand via PrayerRequest).
+ *
+ * @return true if the blob was loaded successfully, false otherwise.
+ */
 static bool prv_load_blob(void) {
   if (s_blob) { free(s_blob); s_blob = NULL; }
 
@@ -453,29 +600,18 @@ static bool prv_load_blob(void) {
 
   if (hdr.total_data_bytes == 0 || hdr.num_strings == 0) return false;
 
+  if (!persist_exists(LANG_PACK_KEY_DATA_BASE)) return false;
+
   s_blob = (uint8_t *)malloc(hdr.total_data_bytes);
   if (!s_blob) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "lang_pack: malloc(%u) failed", hdr.total_data_bytes);
     return false;
   }
 
-  uint16_t remaining = hdr.total_data_bytes;
-  uint16_t written   = 0;
-  uint8_t  chunk     = 0;
-
-  while (remaining > 0 && (LANG_PACK_KEY_DATA_BASE + chunk) <= LANG_PACK_KEY_DATA_MAX) {
-    uint32_t key = LANG_PACK_KEY_DATA_BASE + chunk;
-    if (!persist_exists(key)) break;
-    uint16_t to_read = (remaining > LANG_PACK_CHUNK_SIZE) ? LANG_PACK_CHUNK_SIZE : remaining;
-    int32_t  got = persist_read_data(key, s_blob + written, to_read);
-    if (got <= 0) break;
-    written   += (uint16_t)got;
-    remaining -= (uint16_t)got;
-    chunk++;
-  }
-
-  if (written != hdr.total_data_bytes) {
-    APP_LOG(APP_LOG_LEVEL_ERROR, "lang_pack: blob truncated (%u/%u)", written, hdr.total_data_bytes);
+  int32_t got = persist_read_data(LANG_PACK_KEY_DATA_BASE, s_blob, hdr.total_data_bytes);
+  if (got != (int32_t)hdr.total_data_bytes) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "lang_pack: blob read failed (%ld/%u)",
+            (long)got, hdr.total_data_bytes);
     free(s_blob); s_blob = NULL;
     return false;
   }
@@ -484,7 +620,7 @@ static bool prv_load_blob(void) {
   s_num_strings = hdr.num_strings;
 
   /* Derive extra prayer count from num_strings */
-  int fixed = LANG_PACK_FIXED_STRINGS;  /* 81 */
+  int fixed = LANG_PACK_FIXED_STRINGS;  /* 83 */
   int extra = ((int)s_num_strings - fixed) / 2;
   s_extra_count = (extra > 0 && extra <= LANG_PACK_MAX_EXTRA_PRAYERS) ? extra : 0;
 
@@ -493,19 +629,41 @@ static bool prv_load_blob(void) {
   return true;
 }
 
-static void prv_cache_hot_strings(void) {
-  s_hot_our_father = prv_get_string(IDX_PRAYER_TEXT(BLOB_PRAYER_OUR_FATHER));
-  s_hot_hail_mary  = prv_get_string(IDX_PRAYER_TEXT(BLOB_PRAYER_HAIL_MARY));
-  s_hot_glory_be   = prv_get_string(IDX_PRAYER_TEXT(BLOB_PRAYER_GLORY_BE));
+// ── Hot prayer cache helpers ──────────────────────────────────────────────────
+
+/**
+ * @brief Return the hot-cache slot index for a given PrayerType, or -1 if not hot.
+ * @details Performs a linear scan of s_hot_prayer_types[] (4 entries: OurFather,
+ *          HailMary, GloryBe, Fatima).  Hot prayers are always kept resident after
+ *          first receive and never freed during the session.
+ * @param type PrayerType to look up.
+ * @return Index 0–(HOT_PRAYER_COUNT-1) if the type is hot, -1 otherwise.
+ */
+static int prv_hot_slot(PrayerType type) {
+  for (int i = 0; i < HOT_PRAYER_COUNT; i++) {
+    if (s_hot_prayer_types[i] == type) return i;
+  }
+  return -1;
 }
 
 // ── Public API: availability & lifecycle ──────────────────────────────────────
 
+/**
+ * @brief Return true if a valid language pack header exists in persistent storage.
+ * @return true if a pack is stored, false otherwise.
+ */
 bool lang_pack_is_available(void) {
   return persist_exists(LANG_PACK_KEY_HEADER);
 }
 
+/**
+ * @brief Initialise the language system: load language list and metadata blob from persist.
+ * @return void
+ */
 void lang_pack_init(void) {
+  /* Initialise hot prayer text cache to NULL */
+  for (int i = 0; i < HOT_PRAYER_COUNT; i++) s_hot_prayer_texts[i] = NULL;
+
   /* Load language list from persist */
   if (persist_exists(LANG_LIST_PERSIST_KEY)) {
     char buf[256];
@@ -513,112 +671,216 @@ void lang_pack_init(void) {
     if (n > 0) lang_list_update(buf);
   }
 
-  /* Load the blob */
+  /* Load the metadata blob (no prayer texts — just UI, days, mystery names, titles) */
   if (!prv_load_blob()) {
-    APP_LOG(APP_LOG_LEVEL_WARNING, "lang_pack: no pack available, using fallback");
+    APP_LOG(APP_LOG_LEVEL_WARNING, "lang_pack: no metadata available, using fallback");
     return;
   }
-  prv_cache_hot_strings();
 }
 
+/**
+ * @brief Release all language pack resources; safe to call at app deinit.
+ * @return void
+ */
 void lang_pack_deinit(void) {
   lang_pack_release_cold();
+  /* Free hot prayer text cache */
+  for (int i = 0; i < HOT_PRAYER_COUNT; i++) {
+    if (s_hot_prayer_texts[i]) { free(s_hot_prayer_texts[i]); s_hot_prayer_texts[i] = NULL; }
+  }
   if (s_blob) { free(s_blob); s_blob = NULL; }
-  s_hot_our_father = s_hot_hail_mary = s_hot_glory_be = NULL;
   s_num_strings = 0;
   s_blob_len    = 0;
   s_extra_count = 0;
 }
 
-// ── Public API: pack ingestion ────────────────────────────────────────────────
+// ── Public API: metadata ingestion ───────────────────────────────────────────
 
-void lang_pack_erase_data(void) {
-  /* Delete all data keys so a fresh transfer starts clean */
-  int deleted = 0;
-  for (uint32_t key = LANG_PACK_KEY_DATA_BASE; key <= LANG_PACK_KEY_DATA_MAX; key++) {
-    if (persist_exists(key)) {
-      persist_delete(key);
-      deleted++;
-    }
-  }
-  persist_delete(LANG_PACK_KEY_HEADER);
-  APP_LOG(APP_LOG_LEVEL_INFO, "lang_pack: erased %d data keys", deleted);
-}
-
-bool lang_pack_write_chunk(uint8_t chunk_index, const uint8_t *data, uint16_t len) {
-  uint32_t key = LANG_PACK_KEY_DATA_BASE + chunk_index;
-  if (key > LANG_PACK_KEY_DATA_MAX) return false;
-  APP_LOG(APP_LOG_LEVEL_DEBUG, "lang_pack: writing chunk %u (key=%lu, %u bytes, cumulative=%u)",
-          chunk_index, (unsigned long)key, len, (unsigned)(chunk_index * LANG_PACK_CHUNK_SIZE + len));
-  int32_t written = persist_write_data(key, data, len);
-  if (written != (int32_t)len) {
-    APP_LOG(APP_LOG_LEVEL_ERROR, "lang_pack: write_chunk %u failed (wrote %ld of %u, key=%lu)",
-            chunk_index, (long)written, len, (unsigned long)key);
+/**
+ * @brief Ingest a MetaResponse blob from the phone.
+ *
+ * Stores the header (derived from blob contents) at LANG_PACK_KEY_HEADER and
+ * the raw blob at LANG_PACK_KEY_DATA_BASE in one persist_write_data call.
+ * Then reloads hot strings from the new data.
+ *
+ * @param data Pointer to the raw metadata blob bytes.
+ * @param len  Byte length of the blob.
+ * @return true on success, false if the blob is invalid or persist fails.
+ */
+bool lang_meta_received(const uint8_t *data, uint16_t len) {
+  if (!data || len < (uint16_t)(2 * sizeof(uint16_t))) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "lang_meta_received: invalid blob (len=%u)", len);
     return false;
   }
-  return true;
-}
 
-void lang_pack_write_header(const LangPackHeader *header) {
-  persist_write_data(LANG_PACK_KEY_HEADER, header, sizeof(LangPackHeader));
-}
+  /* Extract num_strings from the first uint16_t in the offset table preamble.
+     The blob starts with an offset table; num_strings is the count of entries.
+     We derive it from the first offset value: first_offset / sizeof(uint16_t). */
+  uint16_t first_offset;
+  memcpy(&first_offset, data, sizeof(uint16_t));
+  uint16_t num_strings = (uint16_t)(first_offset / sizeof(uint16_t));
 
-bool lang_pack_validate_crc(void) {
-  if (!persist_exists(LANG_PACK_KEY_HEADER)) return false;
-  LangPackHeader hdr;
-  if (persist_read_data(LANG_PACK_KEY_HEADER, &hdr, sizeof(hdr)) != sizeof(hdr)) return false;
-
-  /* Read blob and compute CRC chunk by chunk to avoid large malloc */
-  uint32_t crc      = 0xFFFFFFFFu;
-  uint16_t remaining = hdr.total_data_bytes;
-  uint8_t  chunk    = 0;
-  uint8_t  buf[LANG_PACK_CHUNK_SIZE];
-
-  while (remaining > 0 && (LANG_PACK_KEY_DATA_BASE + chunk) <= LANG_PACK_KEY_DATA_MAX) {
-    uint32_t key = LANG_PACK_KEY_DATA_BASE + chunk;
-    if (!persist_exists(key)) {
-      APP_LOG(APP_LOG_LEVEL_ERROR, "lang_pack: chunk %u missing", chunk);
-      return false;
-    }
-    uint16_t to_read = (remaining > LANG_PACK_CHUNK_SIZE) ? LANG_PACK_CHUNK_SIZE : remaining;
-    int32_t  got = persist_read_data(key, buf, to_read);
-    APP_LOG(APP_LOG_LEVEL_DEBUG, "lang_pack: chunk %u to_read=%u got=%ld", chunk, to_read, (long)got);
-    if (got <= 0) return false;
-    for (int32_t i = 0; i < got; i++) {
-      crc = prv_crc32_byte(crc, buf[i]);
-    }
-    remaining -= (uint16_t)got;
-    chunk++;
+  if (num_strings == 0) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "lang_meta_received: num_strings=0");
+    return false;
   }
-  crc ^= 0xFFFFFFFFu;
 
-  APP_LOG(APP_LOG_LEVEL_INFO, "lang_pack: CRC stored=%08lx computed=%08lx",
-          (unsigned long)hdr.crc32, (unsigned long)crc);
-  bool ok = (crc == hdr.crc32);
-  return ok;
+  /* Build header */
+  LangPackHeader hdr;
+  memset(&hdr, 0, sizeof(hdr));
+  hdr.version          = 2;  /* new protocol version */
+  hdr.num_strings      = (uint8_t)(num_strings > 255 ? 255 : num_strings);
+  hdr.total_data_bytes = len;
+
+  /* Persist header */
+  int32_t hw = persist_write_data(LANG_PACK_KEY_HEADER, &hdr, sizeof(hdr));
+  if (hw != (int32_t)sizeof(hdr)) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "lang_meta_received: header persist failed (%ld)", (long)hw);
+    return false;
+  }
+
+  /* Persist blob */
+  int32_t bw = persist_write_data(LANG_PACK_KEY_DATA_BASE, data, len);
+  if (bw != (int32_t)len) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "lang_meta_received: blob persist failed (%ld/%u)", (long)bw, len);
+    return false;
+  }
+
+  APP_LOG(APP_LOG_LEVEL_INFO, "lang_meta_received: stored %uB, %u strings", len, num_strings);
+
+  /* Reload blob and return */
+  lang_pack_release_cold();
+  return prv_load_blob();
 }
 
-void lang_pack_commit(void) {
-  /* Reload blob and hot cache from the newly written pack */
-  lang_pack_release_cold();
-  prv_load_blob();
-  prv_cache_hot_strings();
+// ── Public API: prayer ID encoding ───────────────────────────────────────────
+
+/**
+ * @brief Encode a prayer ID for a fixed-sequence prayer.
+ * @param type PrayerType value.
+ * @return int32_t prayer_id = (int32_t)type
+ */
+int32_t lang_prayer_id_fixed(PrayerType type) {
+  return (int32_t)type;
+}
+
+/**
+ * @brief Encode a prayer ID for a mystery introduction.
+ * @param family       MysteryType value (0–3).
+ * @param mystery_index Mystery index within the family (0–4).
+ * @return int32_t prayer_id = 100 + family * 10 + mystery_index
+ */
+int32_t lang_prayer_id_mystery(MysteryType family, int mystery_index) {
+  return (int32_t)(100 + (int)family * 10 + mystery_index);
+}
+
+/**
+ * @brief Encode a prayer ID for an extra prayer.
+ * @param extra_index Zero-based index within extra_prayers.
+ * @return int32_t prayer_id = 200 + extra_index
+ */
+int32_t lang_prayer_id_extra(int extra_index) {
+  return (int32_t)(200 + extra_index);
+}
+
+/**
+ * @brief Encode the prayer ID used for the daily readings text.
+ * @details The fixed value 300 is outside the fixed-prayer (0–10) and mystery (100–149)
+ *          and extra-prayer (200+) ranges, giving it a unique identity in the cache.
+ * @return int32_t prayer_id = 300.
+ */
+int32_t lang_prayer_id_readings(void) {
+  return 300;
+}
+
+// ── Public API: prayer cache ──────────────────────────────────────────────────
+
+/**
+ * @brief Store received prayer text into the hot or cold cache.
+ *
+ * Called by main.c when MESSAGE_KEY_PrayerResponse arrives.
+ * If the prayer_id maps to a hot prayer, the text is malloc'd into
+ * s_hot_prayer_texts[].  Otherwise it goes into s_cold_buf.
+ *
+ * @param prayer_id The prayer_id that was requested.
+ * @param text      Null-terminated prayer text received from the phone.
+ */
+void lang_prayer_cache_received(int32_t prayer_id, const char *text) {
+  s_fetch_in_flight = false;
+  if (!text) return;
+
+  size_t tlen = strlen(text) + 1;
+
+  /* Check if this is a hot prayer (prayer_id == PrayerType for fixed prayers) */
+  if (prayer_id >= 0 && prayer_id < PRAYER_COUNT) {
+    int slot = prv_hot_slot((PrayerType)prayer_id);
+    if (slot >= 0) {
+      if (s_hot_prayer_texts[slot]) free(s_hot_prayer_texts[slot]);
+      s_hot_prayer_texts[slot] = (char *)malloc(tlen);
+      if (s_hot_prayer_texts[slot]) memcpy(s_hot_prayer_texts[slot], text, tlen);
+      APP_LOG(APP_LOG_LEVEL_INFO, "lang_pack: hot prayer %ld cached (%u bytes)",
+              (long)prayer_id, (unsigned)tlen);
+      return;
+    }
+  }
+
+  /* Cold prayer — store in s_cold_buf, update pending id */
+  if (s_cold_buf) { free(s_cold_buf); s_cold_buf = NULL; }
+  s_cold_buf = (char *)malloc(tlen);
+  if (s_cold_buf) {
+    memcpy(s_cold_buf, text, tlen);
+    s_pending_prayer_id = prayer_id;
+  }
+  APP_LOG(APP_LOG_LEVEL_INFO, "lang_pack: cold prayer %ld cached (%u bytes)",
+          (long)prayer_id, (unsigned)tlen);
+}
+
+/**
+ * @brief Mark the pending prayer fetch as failed.
+ *
+ * Called by main.c when MESSAGE_KEY_PrayerError arrives.
+ *
+ * @param prayer_id The prayer_id that failed (unused but logged).
+ */
+void lang_prayer_cache_failed(int32_t prayer_id) {
+  APP_LOG(APP_LOG_LEVEL_WARNING, "lang_pack: prayer %ld fetch failed", (long)prayer_id);
+  s_fetch_in_flight = false;
+}
+
+/**
+ * @brief Set the pending prayer ID before sending a request to the phone.
+ * @param prayer_id The prayer_id about to be requested.
+ */
+void lang_prayer_set_pending(int32_t prayer_id) {
+  s_pending_prayer_id = prayer_id;
+  s_fetch_in_flight   = true;
+}
+
+/**
+ * @brief Return true if a prayer fetch is currently in flight.
+ * @return true if fetch is in flight, false otherwise.
+ */
+bool lang_prayer_fetch_in_flight(void) {
+  return s_fetch_in_flight;
 }
 
 // ── Public API: UI strings ────────────────────────────────────────────────────
 
-const char *lang_ui(const char *key) {
-  if (strcmp(key, "introduction")       == 0) return prv_get_string(IDX_UI_INTRODUCTION);
-  if (strcmp(key, "conclusion")         == 0) return prv_get_string(IDX_UI_CONCLUSION);
-  if (strcmp(key, "pause_reflection")   == 0) return prv_get_string(IDX_UI_PAUSE_REFLECTION);
-  if (strcmp(key, "resume")             == 0) return prv_get_string(IDX_UI_RESUME);
-  if (strcmp(key, "today_mystery")      == 0) return prv_get_string(IDX_UI_TODAY_MYSTERY);
-  if (strcmp(key, "rosary")             == 0) return prv_get_string(IDX_UI_ROSARY);
-  if (strcmp(key, "prayer_drawer")      == 0) return prv_get_string(IDX_UI_PRAYER_DRAWER);
-  if (strcmp(key, "all_rosary_prayers") == 0) return prv_get_string(IDX_UI_ALL_ROSARY_PRAYERS);
-  return s_empty;
+/**
+ * @brief Return a localised UI string by integer index (download path).
+ * @param idx IDX_UI_* index constant.
+ * @return Pointer to the string, or s_empty if out of range.
+ */
+const char *lang_ui(int idx) {
+  if (idx < 0 || idx > IDX_UI_ALL_ROSARY_PRAYERS) return s_empty;
+  return prv_get_string((uint16_t)idx);
 }
 
+/**
+ * @brief Return the localised day name for a given weekday (download path).
+ * @param wday Weekday index 0–6 (0 = Sunday).
+ * @return Pointer to the day name string, or s_empty if out of range.
+ */
 const char *lang_ui_day(int wday) {
   if (wday < 0 || wday > 6) return s_empty;
   return prv_get_string((uint16_t)(IDX_UI_DAYS_BASE + wday));
@@ -626,37 +888,79 @@ const char *lang_ui_day(int wday) {
 
 // ── Public API: mystery names ─────────────────────────────────────────────────
 
+/**
+ * @brief Return the full family name for a mystery (download path).
+ * @param family MysteryType value.
+ * @return Family name string, or s_empty if out of range.
+ */
 const char *lang_mystery_family_name(MysteryType family) {
   if (family >= MYSTERY_COUNT) return s_empty;
   return prv_get_string(IDX_FAMILY_NAME(family));
 }
 
+/**
+ * @brief Return the short family name for a mystery (download path).
+ * @param family MysteryType value.
+ * @return Short name string, or s_empty if out of range.
+ */
 const char *lang_mystery_family_short(MysteryType family) {
   if (family >= MYSTERY_COUNT) return s_empty;
   return prv_get_string(IDX_FAMILY_SHORT(family));
 }
 
+/**
+ * @brief Return the individual mystery name (download path).
+ * @param family MysteryType value.
+ * @param index  Mystery index within the family, 0–4.
+ * @return Mystery name string, or s_empty if out of range.
+ */
 const char *lang_mystery_name(MysteryType family, int index) {
   if (family >= MYSTERY_COUNT || index < 0 || index > 4) return s_empty;
   return prv_get_string(IDX_MYSTERY_NAME(family, index));
 }
 
+/**
+ * @brief Return the mystery scripture introduction text (download path).
+ *
+ * Returns NULL when the text has not yet been received from the phone
+ * (caller should send a PrayerRequest with the appropriate mystery prayer_id).
+ * Uses s_cold_buf.
+ *
+ * @param family MysteryType value.
+ * @param index  Mystery index within the family, 0–4.
+ * @return Intro text string, or NULL if not yet cached, or s_empty if out of range.
+ */
 const char *lang_mystery_intro(MysteryType family, int index) {
   if (family >= MYSTERY_COUNT || index < 0 || index > 4) return s_empty;
-  return prv_get_string(IDX_MYSTERY_INTRO(family, index));
+  int32_t id = lang_prayer_id_mystery(family, index);
+  if (s_cold_buf && s_pending_prayer_id == id) return s_cold_buf;
+  return NULL;
 }
 
 // ── Public API: prayer list ───────────────────────────────────────────────────
 
+/**
+ * @brief Return the total number of prayers available including extras (download path).
+ * @return Count of fixed prayers plus extra prayers.
+ */
 int lang_prayer_count(void) {
   /* Fixed prayers exposed to the drawer (all except ANNOUNCE_MYSTERY) */
   return (PRAYER_COUNT - 1) + s_extra_count;
 }
 
+/**
+ * @brief Return the count of extra prayers in the current pack (download path).
+ * @return Number of extra prayers.
+ */
 int lang_extra_prayer_count(void) {
   return s_extra_count;
 }
 
+/**
+ * @brief Return the localised title for a prayer (download path).
+ * @param type PrayerType to look up.
+ * @return Prayer title string, or s_empty if not found.
+ */
 const char *lang_prayer_title(PrayerType type) {
   if (type == PRAYER_ANNOUNCE_MYSTERY) return s_empty;
   if (type >= PRAYER_COUNT) return s_empty;
@@ -665,6 +969,11 @@ const char *lang_prayer_title(PrayerType type) {
   return prv_get_string(IDX_PRAYER_TITLE(bp));
 }
 
+/**
+ * @brief Return the localised title for an extra prayer by index (download path).
+ * @param extra_index Zero-based index within extra_prayers.
+ * @return Extra prayer title string, or s_empty if out of range.
+ */
 const char *lang_extra_prayer_title(int extra_index) {
   if (extra_index < 0 || extra_index >= s_extra_count) return s_empty;
   return prv_get_string(IDX_EXTRA_TITLE(extra_index));
@@ -672,42 +981,84 @@ const char *lang_extra_prayer_title(int extra_index) {
 
 // ── Public API: prayer text ───────────────────────────────────────────────────
 
+/**
+ * @brief Return the full text for a prayer (download path).
+ *
+ * Hot prayers (PRAYER_OUR_FATHER, PRAYER_HAIL_MARY, PRAYER_GLORY_BE,
+ * PRAYER_FATIMA) return the cached malloc'd pointer when available.
+ * Cold prayers return s_cold_buf when the pending_prayer_id matches.
+ * Returns NULL when text has not yet been received (fetch needed).
+ *
+ * @param type PrayerType to look up.
+ * @return Prayer text string, NULL if not yet cached, or s_empty on invalid input.
+ */
 const char *lang_prayer_text(PrayerType type) {
   if (type == PRAYER_ANNOUNCE_MYSTERY) return s_empty; /* use lang_mystery_intro() */
   if (type >= PRAYER_COUNT) return s_empty;
 
-  int8_t bp = s_prayer_to_blob[type];
-  if (bp < 0) return s_empty;
+  /* Hot prayers: return cached pointer or NULL */
+  int slot = prv_hot_slot(type);
+  if (slot >= 0) {
+    return s_hot_prayer_texts[slot];  /* NULL if not yet received */
+  }
 
-  /* Hot prayers: return cached pointer */
-  if (type == PRAYER_OUR_FATHER) return s_hot_our_father ? s_hot_our_father : s_empty;
-  if (type == PRAYER_HAIL_MARY)  return s_hot_hail_mary  ? s_hot_hail_mary  : s_empty;
-  if (type == PRAYER_GLORY_BE)   return s_hot_glory_be   ? s_hot_glory_be   : s_empty;
-
-  return prv_get_string(IDX_PRAYER_TEXT(bp));
+  /* Cold prayer: return s_cold_buf only if it matches the current pending id */
+  int32_t id = lang_prayer_id_fixed(type);
+  if (s_cold_buf && s_pending_prayer_id == id) return s_cold_buf;
+  return NULL;
 }
 
+/**
+ * @brief Return the full text for an extra prayer by index (download path).
+ *
+ * Returns s_cold_buf when the pending_prayer_id matches the extra prayer id.
+ * Returns NULL when text has not yet been received (fetch needed).
+ *
+ * @param extra_index Zero-based index within extra_prayers.
+ * @return Extra prayer text string, NULL if not yet cached, or s_empty if out of range.
+ */
 const char *lang_extra_prayer_text(int extra_index) {
   if (extra_index < 0 || extra_index >= s_extra_count) return s_empty;
-  return prv_get_string(IDX_EXTRA_TEXT(extra_index));
+  int32_t id = lang_prayer_id_extra(extra_index);
+  if (s_cold_buf && s_pending_prayer_id == id) return s_cold_buf;
+  return NULL;
 }
 
+/**
+ * @brief Release the cold string buffer and reset pending prayer state.
+ *
+ * Frees s_cold_buf, resets s_pending_prayer_id to -1, and clears
+ * s_fetch_in_flight.  Safe to call even if no cold string is loaded.
+ * Call when the Reader window closes.
+ *
+ * @return void
+ */
 void lang_pack_release_cold(void) {
-  /* Under Option A (uncompressed, blob in RAM) cold strings are pointers
-     into s_blob — nothing to free.  s_cold_buf is only used by future
-     compression options that malloc a separate buffer per cold string. */
   if (s_cold_buf) { free(s_cold_buf); s_cold_buf = NULL; }
+  s_pending_prayer_id = -1;
+  s_fetch_in_flight   = false;
 }
 
 // ── Public API: prayer drawer ─────────────────────────────────────────────────
 
-/* qsort comparator for PrayerDrawerEntry by title */
+/**
+ * @brief qsort comparator for PrayerDrawerEntry sorted by title.
+ * @param a Pointer to first PrayerDrawerEntry.
+ * @param b Pointer to second PrayerDrawerEntry.
+ * @return Negative, zero, or positive per strcmp ordering.
+ */
 static int prv_drawer_cmp(const void *a, const void *b) {
   const PrayerDrawerEntry *ea = (const PrayerDrawerEntry *)a;
   const PrayerDrawerEntry *eb = (const PrayerDrawerEntry *)b;
   return strcmp(ea->title, eb->title);
 }
 
+/**
+ * @brief Populate a prayer drawer entries array, sorted alphabetically (download path).
+ * @param entries     Output array of PrayerDrawerEntry.
+ * @param max_entries Maximum number of entries to write.
+ * @return Number of entries written.
+ */
 int lang_build_prayer_drawer(PrayerDrawerEntry *entries, int max_entries) {
   int n = 0;
 
@@ -735,6 +1086,14 @@ int lang_build_prayer_drawer(PrayerDrawerEntry *entries, int max_entries) {
 
 // ── Public API: language list ─────────────────────────────────────────────────
 
+/**
+ * @brief Parse a pipe-delimited language list and persist it (download path).
+ * @details Parses pairs of "code|name" tokens from the string into s_lang_list[],
+ *          up to LANG_LIST_MAX entries, then persists the raw string to LANG_LIST_PERSIST_KEY
+ *          so the list survives app restarts.  Resets s_lang_list_count to 0 before parsing.
+ * @param pipe_delimited Pipe-delimited list: "en-us|English (American)|la|Latin|…"
+ * @return void
+ */
 void lang_list_update(const char *pipe_delimited) {
   s_lang_list_count = 0;
   if (!pipe_delimited || pipe_delimited[0] == '\0') return;
@@ -765,15 +1124,31 @@ void lang_list_update(const char *pipe_delimited) {
   persist_write_string(LANG_LIST_PERSIST_KEY, pipe_delimited);
 }
 
+/**
+ * @brief Return the number of languages in the stored list (download path).
+ * @return Count of known languages.
+ */
 int lang_list_count(void) {
   return s_lang_list_count;
 }
 
+/**
+ * @brief Return the nth language list entry (download path).
+ * @param index Zero-based index.
+ * @return Pointer to LangListEntry, or NULL if out of range.
+ */
 const LangListEntry *lang_list_get(int index) {
   if (index < 0 || index >= s_lang_list_count) return NULL;
   return &s_lang_list[index];
 }
 
+/**
+ * @brief Return the index of the currently active language code (download path).
+ * @details Reads the language_code field from the stored LangPackHeader and compares it
+ *          against s_lang_list[] entries.  Returns 0 if the header is absent or no match
+ *          is found.
+ * @return Index into s_lang_list[], or 0 if not found.
+ */
 int lang_list_find_current(void) {
   if (!persist_exists(LANG_PACK_KEY_HEADER)) return 0;
   LangPackHeader hdr;
@@ -785,3 +1160,61 @@ int lang_list_find_current(void) {
 }
 
 #endif /* !USE_HARDCODED_STRINGS */
+
+// ── Daily readings cache (shared by both paths) ───────────────────────────────
+
+#if defined(PBL_PLATFORM_APLITE)
+#define READINGS_TEXT_MAX 256
+#else
+#define READINGS_TEXT_MAX 4096
+#endif
+
+static char  s_readings_title[64] = "";
+static char *s_readings_text_buf  = NULL;
+
+/**
+ * @brief Store incoming daily readings title and text in the shared cache.
+ * @details Copies title into s_readings_title (64-byte static buffer).  Frees any
+ *          previously cached text buffer, then malloc's a new one capped at
+ *          READINGS_TEXT_MAX (256 bytes on aplite, 4096 on all other platforms) and
+ *          copies the text.  If text is NULL or empty, the text buffer is left NULL.
+ * @param title Null-terminated readings title; NULL is treated as "".
+ * @param text  Null-terminated readings body text; NULL or "" leaves the buffer empty.
+ * @return void
+ */
+void lang_readings_received(const char *title, const char *text) {
+  snprintf(s_readings_title, sizeof(s_readings_title), "%s", title ? title : "");
+
+  free(s_readings_text_buf);
+  s_readings_text_buf = NULL;
+
+  if (text && text[0]) {
+    size_t needed = strlen(text) + 1;
+    if (needed > READINGS_TEXT_MAX) needed = READINGS_TEXT_MAX;
+    s_readings_text_buf = (char *)malloc(needed);
+    if (s_readings_text_buf) {
+      memcpy(s_readings_text_buf, text, needed - 1);
+      s_readings_text_buf[needed - 1] = '\0';
+    }
+  }
+}
+
+/**
+ * @brief Return the most recently received daily readings title.
+ * @details Returns the static s_readings_title buffer, which is always a valid string
+ *          (empty if no readings have been received yet).
+ * @return Null-terminated title string; never NULL.
+ */
+const char *lang_readings_title(void) {
+  return s_readings_title;
+}
+
+/**
+ * @brief Return the most recently received daily readings body text.
+ * @details Returns the heap-allocated s_readings_text_buf, which is NULL until
+ *          lang_readings_received() is called with non-empty text.
+ * @return Null-terminated body text, or NULL if not yet received.
+ */
+const char *lang_readings_text(void) {
+  return s_readings_text_buf;
+}

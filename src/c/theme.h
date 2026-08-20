@@ -67,7 +67,7 @@ static inline MysteryBeadColors theme_mystery_bead_colors(MysteryType mystery) {
     default:
       m.bg     = GColorPictonBlue;
       m.active = GColorWhite;
-      m.done   = GColorLightGray;
+      m.done   = GColorOxfordBlue;  // GColorLightGray was too close to PictonBlue to tell apart
       m.future = GColorBlack;
       break;
   }
@@ -161,4 +161,30 @@ static inline ThemeColors theme_get_colors(void) {
 #endif
 
   return c;
+}
+
+/**
+ * Returns theme colors for contexts without a mystery (e.g. Daily Readings reader).
+ * On THEME_COLOR, substitutes a neutral teal palette instead of mystery-specific colors.
+ * On THEME_DARK/LIGHT and B&W platforms, identical to theme_get_colors().
+ */
+static inline ThemeColors theme_get_colors_neutral(void) {
+#ifdef PBL_COLOR
+  if (g_settings.theme == THEME_COLOR) {
+    ThemeColors c;
+    c.background      = GColorWhite;
+    c.primary         = GColorBlack;
+    c.secondary       = GColorTiffanyBlue;
+    c.accent          = GColorBlue;
+    c.dim             = GColorDarkGray;
+    c.scrollbar_track = GColorTiffanyBlue;
+    c.scrollbar_thumb = GColorTiffanyBlue;
+    c.title_bg        = GColorTiffanyBlue;
+    c.bead_active     = GColorWhite;
+    c.bead_done       = GColorLightGray;
+    c.bead_border     = GColorBlack;
+    return c;
+  }
+#endif
+  return theme_get_colors();
 }
