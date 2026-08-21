@@ -43,14 +43,22 @@
 #ifndef MESSAGE_KEY_PrayerError
 #define MESSAGE_KEY_PrayerError           10011  /* int32: error code */
 #endif
+// "ReadingsRequest"/"ReadingsTitle"/"ReadingsText" ARE declared in package.json's
+// messageKeys, so the build assigns them real values (alphabetically: LangList=10005,
+// PackRequest..PackNack=10006-10010, ReadingsRequest=10011, ReadingsText=10013,
+// ReadingsTitle=10012 — see build/js/message_keys.json). Those come in via
+// message_keys.auto.h as `extern uint32_t` symbols, which #ifndef can't detect (it only
+// sees macros), so these fallbacks were silently shadowing the real values with an
+// off-by-one guess — dict_find() below was looking up the wrong keys, so the Daily
+// Readings response never matched and menu_window_readings_received() never ran.
 #ifndef MESSAGE_KEY_ReadingsRequest
-#define MESSAGE_KEY_ReadingsRequest       10012
+#define MESSAGE_KEY_ReadingsRequest       10011
 #endif
 #ifndef MESSAGE_KEY_ReadingsTitle
-#define MESSAGE_KEY_ReadingsTitle         10013
+#define MESSAGE_KEY_ReadingsTitle         10012
 #endif
 #ifndef MESSAGE_KEY_ReadingsText
-#define MESSAGE_KEY_ReadingsText          10014
+#define MESSAGE_KEY_ReadingsText          10013
 #endif
 
 /** Error codes sent in MESSAGE_KEY_PrayerError. */
@@ -263,6 +271,19 @@ static void prv_inbox_received(DictionaryIterator *iter, void *context) {
       // Mode change invalidates saved sequence position
       clear_rosary_state();
       g_state.seq_index = 0;
+      settings_changed = true;
+    }
+  }
+
+  // "SettingFontSize" is declared in package.json's messageKeys, so
+  // MESSAGE_KEY_SettingFontSize is the real build-assigned value (see
+  // message_keys.auto.h) — no local #define fallback needed or wanted here; see the
+  // MESSAGE_KEY_Readings* fix above for why a hand-guessed fallback is risky.
+  t = dict_find(iter, MESSAGE_KEY_SettingFontSize);
+  if (t) {
+    int val = (int)t->value->int32;
+    if (val >= 0 && val < FONT_SIZE_COUNT) {
+      g_settings.font_size = (PrayerFontSize)val;
       settings_changed = true;
     }
   }

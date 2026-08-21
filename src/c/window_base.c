@@ -31,6 +31,12 @@ static Layer     *s_rosary_layer;
 static Layer     *s_decade_layer;
 /** Title bar background layer (both platforms). */
 static Layer     *s_title_bg_layer;
+/** Fill color for s_title_bg_layer, cached from the ThemeColors last passed to
+ *  window_base_apply_theme_colors() — callers (e.g. the Reader in Daily Readings mode) may
+ *  pass a palette other than theme_get_colors() (theme_get_colors_neutral()), and the title
+ *  bar's background must track whichever one was actually applied, same as the title text
+ *  color already does, rather than always recomputing the standard theme. */
+static GColor     s_title_bg_color;
 /** Clipping container for the title text layer; sized to the visible title bar area so a
  *  wider-than-visible title layer (marquee scrolling) doesn't bleed into neighboring layers. */
 static Layer     *s_title_clip_layer;
@@ -62,6 +68,35 @@ static uint32_t prv_isqrt(uint32_t n) {
   uint32_t y = (x + 1) / 2;
   while (y < x) { x = y; y = (x + n / x) / 2; }
   return x;
+}
+
+/**
+ * @brief Return the ring's inner-circle chord half-width (px from screen center) at
+ *        absolute screen row y.
+ * @details Mirrors the same geometry window_base_load() and prv_draw_rosary_ring() use for
+ *          the ring's inner boundary.  A rectangle sized for one row's chord is NOT safe at
+ *          every row — the true chord narrows again away from the vertical center in both
+ *          directions — so callers that must position an element at a specific height
+ *          without overlapping the bead ring or being clipped by the round bezel (e.g. the
+ *          Reader's scroll arrows) should measure at their own actual row instead of
+ *          assuming a shared rect's fixed width applies everywhere.
+ * @param y Absolute screen row, same coordinate space as window_base_load()'s content_rect.
+ * @return Chord half-width in pixels, or 0 if y is outside the inner circle entirely.
+ */
+int window_base_round_chord_half_at_y(int y) {
+  if (!s_root_layer) return 0;
+  GRect bounds = layer_get_bounds(s_root_layer);
+  int cx = bounds.size.w / 2;
+  int cy = bounds.size.h / 2;
+  int screen_r = cx;
+  bool is_gabbro = (screen_r >= 130);
+  int bead_rl  = is_gabbro ? 5 : 4;
+  int R        = screen_r - bead_rl - 1;
+  int inner_r  = R - bead_rl - 1;
+  int dy = cy - y;
+  uint32_t inner_r_sq = (uint32_t)inner_r * (uint32_t)inner_r;
+  uint32_t dy_sq      = (uint32_t)(dy * dy);
+  return (int)prv_isqrt(inner_r_sq > dy_sq ? inner_r_sq - dy_sq : 0);
 }
 #endif
 
@@ -464,17 +499,19 @@ static void prv_decade_update(Layer *layer, GContext *ctx) {
 #endif
 
 /**
- * @brief Layer update proc for s_title_bg_layer: fill the title bar with tc.title_bg.
- * @details Simple solid-fill rectangle; called whenever the theme changes or the
- *          window first loads.
+ * @brief Layer update proc for s_title_bg_layer: fill the title bar with s_title_bg_color.
+ * @details Simple solid-fill rectangle; called whenever the theme changes or the window
+ *          first loads.  Uses the cached s_title_bg_color (set by
+ *          window_base_apply_theme_colors()) rather than recomputing theme_get_colors()
+ *          itself, so it stays consistent with whatever palette was actually applied —
+ *          e.g. theme_get_colors_neutral() for the Reader's Daily Readings mode.
  * @param layer The title background layer.
  * @param ctx   Graphics context.
  * @return void
  */
 static void prv_title_bg_update(Layer *layer, GContext *ctx) {
-  ThemeColors tc = theme_get_colors();
   GRect bounds = layer_get_bounds(layer);
-  graphics_context_set_fill_color(ctx, tc.title_bg);
+  graphics_context_set_fill_color(ctx, s_title_bg_color);
   graphics_fill_rect(ctx, bounds, 0, GCornerNone);
 }
 
@@ -610,6 +647,9 @@ static void prv_build_title(Layer *root, GRect title_rect, const char *title) {
 WindowBaseLayout window_base_load(Window *window, bool show_ring, const char *title) {
   Layer *root = window_get_root_layer(window);
   s_root_layer = root;
+  // Safe default before the caller's own apply_theme() call (always made before window_load
+  // returns, i.e. before the first paint) picks the real palette — see s_title_bg_color.
+  s_title_bg_color = theme_get_colors().title_bg;
   GRect bounds = layer_get_bounds(root);
   int bw = bounds.size.w;
   int bh = bounds.size.h;
@@ -635,7 +675,20 @@ WindowBaseLayout window_base_load(Window *window, bool show_ring, const char *ti
   layer_set_update_proc(s_title_bg_layer, prv_title_bg_update);
   layer_add_child(root, s_title_bg_layer);
 
-  GRect title_rect = GRect(cx - inner_r, title_y_val, inner_r * 2, TITLE_H);
+  // Title width: use the chord width at the title box's vertical center (title_y_val +
+  // TITLE_H/2), not the full inner_r*2 diameter. The diameter is only actually usable at the
+  // ring's vertical center — using it here overestimated available space, so text that "fit"
+  // per this width could still get clipped by the round bezel.  Using the box's own top row
+  // instead (the single narrowest point) swung too far the other way and made the title
+  // needlessly cramped, since the glyphs themselves sit roughly centered within TITLE_H, not
+  // flush against its very top pixel.  The center row is the practical middle ground: safe
+  // for where the text actually renders, without being overly conservative.
+  int dy_title = cy - (title_y_val + TITLE_H / 2);
+  int title_chord_half = (int)prv_isqrt(
+    (uint32_t)(inner_r * inner_r > (uint32_t)(dy_title * dy_title)
+               ? (uint32_t)(inner_r * inner_r) - (uint32_t)(dy_title * dy_title)
+               : 0));
+  GRect title_rect = GRect(cx - title_chord_half, title_y_val, title_chord_half * 2, TITLE_H);
   prv_build_title(root, title_rect, title);
 
   if (show_ring) {
@@ -741,7 +794,8 @@ void window_base_refresh(void) {
 /**
  * @brief Update the window background color and mark all structural layers dirty.
  * @details Sets the window background to tc.background, updates the title text color to
- *          tc.bead_border, and marks the title background, rosary, and decade layers dirty.
+ *          tc.bead_border, caches tc.title_bg into s_title_bg_color for prv_title_bg_update(),
+ *          and marks the title background, rosary, and decade layers dirty.
  * @param window The window whose background color to update.
  * @param tc     ThemeColors struct with the new color values to apply.
  * @return void
@@ -749,6 +803,7 @@ void window_base_refresh(void) {
 void window_base_apply_theme_colors(Window *window, ThemeColors tc) {
   window_set_background_color(window, tc.background);
   if (s_title_layer)    text_layer_set_text_color(s_title_layer, tc.bead_border);
+  s_title_bg_color = tc.title_bg;
   if (s_title_bg_layer) layer_mark_dirty(s_title_bg_layer);
   if (s_rosary_layer)   layer_mark_dirty(s_rosary_layer);
   if (s_decade_layer)   layer_mark_dirty(s_decade_layer);

@@ -16,6 +16,9 @@ static TextLayer *s_prayer_name_layer;
 static TextLayer *s_counter_layer;
 /** Text layer displaying the mystery subtitle. */
 static TextLayer *s_subtitle_layer;
+/** Drawn cross glyph shown instead of s_prayer_name_layer on the very first step (Sign of
+ *  the Cross) — same frame as s_prayer_name_layer, visibility toggled between the two. */
+static Layer     *s_cross_glyph_layer;
 
 // ── Completion screen ─────────────────────────────────────────────────────────
 /** Window shown when the full Rosary sequence is complete. */
@@ -38,6 +41,10 @@ static SimpleMenuSection s_jump_section[1];
 static char s_counter_buf[16];
 /** Buffer for the formatted header/title string shown in the jump menu. */
 static char s_header_buf[48];
+/** Content area cached from window_base_load(), reused by prv_layout_content() every time
+ *  update_content() runs (not just at window_load) since the block's required height
+ *  changes with the text — round and rect alike. */
+static GRect s_content_rect;
 
 extern RosaryState g_state;
 
@@ -84,6 +91,144 @@ static int prv_seq_for_chapter(int ch) {
   return (int)s_step_lut[ch];
 }
 
+// ── Cross glyph (first step of the intro) ────────────────────────────────────────
+/**
+ * @brief Layer update proc: draw a bold Latin cross filling the layer's bounds.
+ * @details Shown instead of the "Sign of the Cross" text label on the very first step,
+ *          since that text is redundant with an actual cross graphic.  Proportions follow
+ *          a standard Latin cross (crossbar in the upper third of the vertical bar),
+ *          scaled to the layer's bounds so it adapts to both round and rect layouts.
+ * @param layer The cross glyph layer (same frame as s_prayer_name_layer).
+ * @param ctx   Graphics context.
+ * @return void
+ */
+static void prv_cross_glyph_update(Layer *layer, GContext *ctx) {
+  ThemeColors tc = theme_get_colors();
+  GRect b = layer_get_bounds(layer);
+  int cx = b.origin.x + b.size.w / 2;
+  int cy = b.origin.y + b.size.h / 2;
+
+  int bar_h = (b.size.h * 7) / 10;
+  int max_bar_h = b.size.w * 2;
+  if (bar_h > max_bar_h) bar_h = max_bar_h;
+  if (bar_h < 20) bar_h = (b.size.h < 20) ? b.size.h : 20;
+
+  int top    = cy - bar_h / 2;
+  int bottom = cy + bar_h / 2;
+  int arm_y  = top + bar_h * 3 / 10;
+  int arm_half = bar_h * 3 / 10;
+  int max_arm = b.size.w / 2 - 4;
+  if (max_arm < 4) max_arm = 4;
+  if (arm_half > max_arm) arm_half = max_arm;
+
+  graphics_context_set_stroke_color(ctx, tc.primary);
+  graphics_context_set_stroke_width(ctx, 5);
+  graphics_draw_line(ctx, GPoint(cx, top), GPoint(cx, bottom));
+  graphics_draw_line(ctx, GPoint(cx - arm_half, arm_y), GPoint(cx + arm_half, arm_y));
+}
+
+/** Minimum height reserved for the cross glyph slot when it's the visible "name". */
+#define CROSS_GLYPH_MIN_H 64
+/** Vertical gap between two adjacent non-empty segments of the name/counter/subtitle block.
+ *  Without it, a segment's measured height touches the very next one's top pixel, and
+ *  descenders (g, y, j, ...) on the upper segment's last line can render as clipped against
+ *  it since they extend a couple of pixels below the measured line height. */
+#define LAYOUT_GAP 4
+/** Extra height added to the measured prayer-name box itself (not just the gap after it):
+ *  graphics_text_layout_get_content_size() alone left descenders on the name's last line
+ *  clipped against the name TextLayer's own bottom edge, since a TextLayer clips to its own
+ *  frame regardless of what (if anything) sits below it — the LAYOUT_GAP alone couldn't fix
+ *  that, only the box's own height can. */
+#define NAME_DESCENDER_PAD 4
+
+/**
+ * @brief Measure the word-wrapped pixel height of text in font at the given width.
+ * @param text  String to measure; NULL or "" measures as 0 (nothing reserved for it).
+ * @param font  Font to measure with.
+ * @param width Wrap width in pixels.
+ * @return Content height in pixels, or 0 for empty/NULL text.
+ */
+static int prv_measure_h(const char *text, GFont font, int width) {
+  if (!text || !text[0]) return 0;
+  GSize sz = graphics_text_layout_get_content_size(
+    text, font, GRect(0, 0, width, 2000), GTextOverflowModeWordWrap, GTextAlignmentCenter);
+  return sz.h;
+}
+
+/**
+ * @brief Re-measure and reposition the name/counter/subtitle layers as a group, vertically
+ *        centered within s_content_rect, each sized to its actual current text instead of a
+ *        fixed guess.  Used on both round and rect screens.
+ * @details Fixes two things the old fixed layout had: long mystery/decade names being
+ *          silently clipped on narrow round screens (chalk), where the name got a fixed
+ *          52px regardless of content even though content_rect often had far more room to
+ *          spare once the counter/subtitle were empty; and, on rect screens, the name/
+ *          counter/subtitle sitting at fixed offsets from each other with visible gaps even
+ *          when one or two of them were empty, instead of compacting together as a group
+ *          like round already did.  Measures counter and subtitle first (0 height if
+ *          empty), then the name at GOTHIC_24_BOLD; if the three don't fit within the full
+ *          content height even then, retries the name at GOTHIC_18_BOLD.  When show_cross
+ *          is true, reserves CROSS_GLYPH_MIN_H for the glyph instead of measuring text.
+ * @param show_cross    True on the Sign-of-the-Cross step (name_text is unused).
+ * @param name_text     Prayer/mystery name text (ignored when show_cross).
+ * @param counter_text  Hail-Mary counter text, or "" (occupies 0 height).
+ * @param subtitle_text Subtitle text, or "" (occupies 0 height); NULL if no subtitle layer.
+ * @return void
+ */
+static void prv_layout_content(bool show_cross, const char *name_text,
+                                const char *counter_text, const char *subtitle_text) {
+  int cx    = s_content_rect.origin.x;
+  int cw    = s_content_rect.size.w;
+  int max_h = s_content_rect.size.h;
+
+  GFont name_font_big   = fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
+  GFont name_font_small = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
+  GFont counter_font    = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
+  GFont subtitle_font   = fonts_get_system_font(FONT_KEY_GOTHIC_18);
+
+  int counter_h  = prv_measure_h(counter_text, counter_font, cw);
+  int subtitle_h = prv_measure_h(subtitle_text, subtitle_font, cw);
+
+  GFont name_font;
+  int name_h;
+  if (show_cross) {
+    name_font = name_font_big;  // irrelevant — the text layer is hidden
+    name_h    = CROSS_GLYPH_MIN_H;
+  } else {
+    name_font = name_font_big;
+    name_h    = prv_measure_h(name_text, name_font, cw);
+    if (name_h + counter_h + subtitle_h > max_h) {
+      name_font = name_font_small;
+      name_h    = prv_measure_h(name_text, name_font, cw);
+    }
+    if (name_h > 0) name_h += NAME_DESCENDER_PAD;
+  }
+
+  // Gaps only between segments that both actually have content, so an empty middle segment
+  // doesn't leave a phantom double gap.
+  int gap_after_name    = (name_h > 0 && (counter_h > 0 || subtitle_h > 0)) ? LAYOUT_GAP : 0;
+  int gap_after_counter = (counter_h > 0 && subtitle_h > 0) ? LAYOUT_GAP : 0;
+
+  int total_h = name_h + gap_after_name + counter_h + gap_after_counter + subtitle_h;
+  if (total_h > max_h) total_h = max_h;  // last-resort clamp; WordWrap clips silently
+
+  int y = s_content_rect.origin.y + (max_h - total_h) / 2;
+  if (y < s_content_rect.origin.y) y = s_content_rect.origin.y;
+
+  GRect name_frame = GRect(cx, y, cw, name_h);
+  layer_set_frame(text_layer_get_layer(s_prayer_name_layer), name_frame);
+  if (s_cross_glyph_layer) layer_set_frame(s_cross_glyph_layer, name_frame);
+  text_layer_set_font(s_prayer_name_layer, name_font);
+  y += name_h + gap_after_name;
+
+  layer_set_frame(text_layer_get_layer(s_counter_layer), GRect(cx, y, cw, counter_h));
+  y += counter_h + gap_after_counter;
+
+  if (s_subtitle_layer) {
+    layer_set_frame(text_layer_get_layer(s_subtitle_layer), GRect(cx, y, cw, subtitle_h));
+  }
+}
+
 // ── Content update ────────────────────────────────────────────────────────────
 /**
  * @brief Compose the title bar header string from the current rosary step and update it.
@@ -110,10 +255,27 @@ static void prv_update_header(void) {
 
 /**
  * @brief Update prayer name, counter, and subtitle text layers to reflect the current step.
- * @details For PRAYER_ANNOUNCE_MYSTERY shows the mystery name and a reflection prompt.
- *          For PRAYER_HAIL_MARY shows the title plus an "N / M" hail-mary counter.
- *          For all other prayers shows the title alone.  In Traditional mode the cross
- *          bead subtitle hints the Apostles' Creed.
+ * @details For PRAYER_ANNOUNCE_MYSTERY shows the mystery name.  For PRAYER_HAIL_MARY shows
+ *          the title plus an "N / M" hail-mary counter.  On any Sign of the Cross step — the
+ *          very first step of the Intro, and the very last step of the Conclusion, the only
+ *          two places PRAYER_SIGN_OF_CROSS appears — shows the same drawn cross glyph instead
+ *          of the text label — redundant text, since these are the only steps that get a
+ *          picture.  For all other prayers shows the title alone.
+ *
+ *          Subtitle priority (computed once, independent of the name/counter branch above):
+ *          in Traditional mode, whenever the *next* step shares this bead (no physical bead
+ *          of its own — Apostles' Creed, Our Father-in-a-decade, Glory Be, Fatima, Closing
+ *          Dialogue, Litany of Loreto), shows that next prayer's title, since the Tracker's
+ *          own Down button will skip straight past it.  This applies uniformly — including
+ *          on the Sign-of-the-Cross step (next = Apostles' Creed) and on the last Hail Mary
+ *          of every decade/the Intro (next = Glory Be) — and takes priority over the
+ *          Announce-Mystery reflection prompt, since Announce Mystery's next step (the
+ *          decade's Our Father) always shares its bead too.  Only when that doesn't apply
+ *          does PRAYER_ANNOUNCE_MYSTERY fall back to "Pause for reflection".
+ *
+ *          Finishes by calling prv_layout_content() (round and rect alike) to re-measure and
+ *          reposition the whole name/counter/subtitle block for whatever text (or cross
+ *          glyph) is now showing.
  * @return void
  */
 static void update_content(void) {
@@ -121,39 +283,52 @@ static void update_content(void) {
   RosaryStep step;
   rosary_get_step(g_state.seq_index, &step);
 
+  // PRAYER_SIGN_OF_CROSS occurs exactly twice: the Intro's first step and the Conclusion's
+  // last step — both get the cross glyph instead of text.
+  bool is_cross_step = (step.prayer_type == PRAYER_SIGN_OF_CROSS);
+  const char *name_text = "";
+  const char *counter_text = "";
+  const char *subtitle_text = "";
+
   if (step.prayer_type == PRAYER_ANNOUNCE_MYSTERY) {
-    text_layer_set_text(s_prayer_name_layer,
-      lang_mystery_name(g_state.mystery, step.mystery_index));
-    text_layer_set_text(s_counter_layer, "");
-    if (s_subtitle_layer)
-      text_layer_set_text(s_subtitle_layer, lang_ui_pause_reflection());
+    name_text = lang_mystery_name(g_state.mystery, step.mystery_index);
   } else if (step.hail_mary_count > 0) {
-    text_layer_set_text(s_prayer_name_layer,
-      lang_prayer_title(step.prayer_type));
+    name_text = lang_prayer_title(step.prayer_type);
     snprintf(s_counter_buf, sizeof(s_counter_buf),
              "%d / %d", step.hail_mary_count, step.hail_mary_total);
-    text_layer_set_text(s_counter_layer, s_counter_buf);
-    if (s_subtitle_layer) text_layer_set_text(s_subtitle_layer, "");
+    counter_text = s_counter_buf;
+  } else if (is_cross_step) {
+    // name_text stays "" — the cross glyph layer is shown instead, see below.
   } else {
-    text_layer_set_text(s_prayer_name_layer,
-      lang_prayer_title(step.prayer_type));
-    text_layer_set_text(s_counter_layer, "");
-    if (s_subtitle_layer) {
-      // In Traditional mode, when the next step has no physical bead, show its
-      // name as a subtitle so the user knows what to pray before advancing.
-      const char *sub = "";
-      if (g_settings.rosary_mode == ROSARY_MODE_TRADITIONAL &&
-          step.next_bead_type == BEAD_NONE) {
-        uint16_t next_idx = g_state.seq_index + 1;
-        if (next_idx < rosary_seq_len()) {
-          RosaryStep next_step;
-          rosary_get_step(next_idx, &next_step);
-          sub = lang_prayer_title(next_step.prayer_type);
-        }
+    name_text = lang_prayer_title(step.prayer_type);
+  }
+
+  if (s_subtitle_layer) {
+    if (g_settings.rosary_mode == ROSARY_MODE_TRADITIONAL &&
+        step.next_bead_type == BEAD_NONE) {
+      uint16_t next_idx = g_state.seq_index + 1;
+      if (next_idx < rosary_seq_len()) {
+        RosaryStep next_step;
+        rosary_get_step(next_idx, &next_step);
+        subtitle_text = lang_prayer_title(next_step.prayer_type);
       }
-      text_layer_set_text(s_subtitle_layer, sub);
+    } else if (step.prayer_type == PRAYER_ANNOUNCE_MYSTERY) {
+      subtitle_text = lang_ui_pause_reflection();
     }
   }
+
+  text_layer_set_text(s_prayer_name_layer, name_text);
+  text_layer_set_text(s_counter_layer, counter_text);
+  if (s_subtitle_layer) text_layer_set_text(s_subtitle_layer, subtitle_text);
+
+  layer_set_hidden(text_layer_get_layer(s_prayer_name_layer), is_cross_step);
+  if (s_cross_glyph_layer) {
+    layer_set_hidden(s_cross_glyph_layer, !is_cross_step);
+    layer_mark_dirty(s_cross_glyph_layer);
+  }
+
+  prv_layout_content(is_cross_step, name_text, counter_text,
+                      s_subtitle_layer ? subtitle_text : NULL);
 }
 
 // ── Refresh ───────────────────────────────────────────────────────────────────
@@ -629,7 +804,8 @@ static void click_config_provider(void *ctx) {
  * @brief Apply the current color theme to all tracker window text layers.
  * @details Updates the base window theme via window_base_apply_theme(), then sets
  *          text colors on the prayer name layer (primary), counter layer (accent),
- *          and optional subtitle layer (dim).
+ *          and optional subtitle layer (dim); marks the cross glyph layer dirty so it
+ *          redraws in the new primary color.
  * @return void
  */
 static void prv_apply_theme(void) {
@@ -639,15 +815,17 @@ static void prv_apply_theme(void) {
   text_layer_set_text_color(s_counter_layer,     tc.accent);
   if (s_subtitle_layer)
     text_layer_set_text_color(s_subtitle_layer,  tc.dim);
+  if (s_cross_glyph_layer) layer_mark_dirty(s_cross_glyph_layer);
 }
 
 // ── Window handlers ───────────────────────────────────────────────────────────
 /**
  * @brief Window load handler: create all text layers and set up click handlers.
- * @details Calls window_base_load() to create the rosary ring/column and title bar,
- *          then creates the prayer name, counter, and (where screen size permits) subtitle
- *          text layers inside the content rect.  Layout differs between round and rect
- *          platforms.  Applies theme and populates initial content.
+ * @details Calls window_base_load() to create the rosary ring/column and title bar, then
+ *          creates the prayer name, counter, subtitle, and cross glyph layers inside the
+ *          content rect with placeholder frames — update_content() (called at the end of
+ *          this function) positions them for real via prv_layout_content(), the same way on
+ *          round and rect.  Applies theme and populates initial content.
  * @param window The tracker window being loaded.
  * @return void
  */
@@ -658,66 +836,39 @@ static void window_load(Window *window) {
   WindowBaseLayout layout = window_base_load(window, true, s_header_buf);
 
   // ── Prayer name, counter, subtitle — placed inside content_rect ───────────
+  // Layers are created here with placeholder frames (content_rect-sized) and immediately
+  // repositioned/resized by prv_layout_content(), called from update_content() at the end
+  // of this function — see that function for the real layout.  Same approach on round and
+  // rect, so both compact the name/counter/subtitle block together the same way instead of
+  // rect using fixed offsets between them regardless of which ones actually have text.
   GRect cr = layout.content_rect;
-  int cx = cr.origin.x;
-  int cw = cr.size.w;
+  s_content_rect = cr;
 
-#ifdef PBL_ROUND
-  // On round: vertically center the content block within content_rect
-  int bw = layer_get_bounds(root).size.w;
-  bool has_subtitle = (bw >= 200);
-  int block_h = 52 + 22 + (has_subtitle ? 18 : 0);
-  int name_y = cr.origin.y + (cr.size.h - block_h) / 2;
-
-  s_prayer_name_layer = text_layer_create(GRect(cx, name_y, cw, 52));
+  s_prayer_name_layer = text_layer_create(cr);
   text_layer_set_font(s_prayer_name_layer, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD));
-
-  s_counter_layer = text_layer_create(GRect(cx, name_y + 52, cw, 22));
-  text_layer_set_font(s_counter_layer, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
-
-  if (has_subtitle) {
-    s_subtitle_layer = text_layer_create(GRect(cx, name_y + 74, cw, 18));
-    //text_layer_set_font(s_subtitle_layer, fonts_get_system_font(FONT_KEY_GOTHIC_14));
-    text_layer_set_font(s_subtitle_layer, fonts_get_system_font(FONT_KEY_GOTHIC_18));
-  } else {
-    s_subtitle_layer = NULL;
-  }
-#else
-  // On rect: vertically center prayer name within content_rect
-  // name height 68px fits 2 lines of GOTHIC_28_BOLD (~32px/line)
-  int name_y = cr.origin.y + (cr.size.h / 2) - 48;
-  s_prayer_name_layer = text_layer_create(GRect(cx, name_y, cw, 68));
-  //text_layer_set_font(s_prayer_name_layer, fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD));
-  text_layer_set_font(s_prayer_name_layer, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD));
-
-  s_counter_layer = text_layer_create(GRect(cx, name_y + 70, cw, 24));
-  //text_layer_set_font(s_counter_layer, fonts_get_system_font(FONT_KEY_GOTHIC_18));
-  text_layer_set_font(s_counter_layer, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
-
-    s_subtitle_layer = text_layer_create(GRect(cx, name_y + 96, cw, 20));
-    text_layer_set_font(s_subtitle_layer, fonts_get_system_font(FONT_KEY_GOTHIC_18));
-    text_layer_set_text_alignment(s_subtitle_layer, GTextAlignmentCenter);
-    text_layer_set_background_color(s_subtitle_layer, GColorClear);
-    layer_add_child(root, text_layer_get_layer(s_subtitle_layer));
-#endif
-
-  // Common layer setup for prayer name and counter
   text_layer_set_background_color(s_prayer_name_layer, GColorClear);
   text_layer_set_text_alignment(s_prayer_name_layer, GTextAlignmentCenter);
   text_layer_set_overflow_mode(s_prayer_name_layer, GTextOverflowModeWordWrap);
   layer_add_child(root, text_layer_get_layer(s_prayer_name_layer));
 
+  // Cross glyph: same frame as s_prayer_name_layer, shown instead of it on the first step.
+  s_cross_glyph_layer = layer_create(layer_get_frame(text_layer_get_layer(s_prayer_name_layer)));
+  layer_set_update_proc(s_cross_glyph_layer, prv_cross_glyph_update);
+  layer_set_hidden(s_cross_glyph_layer, true);
+  layer_add_child(root, s_cross_glyph_layer);
+
+  s_counter_layer = text_layer_create(cr);
+  text_layer_set_font(s_counter_layer, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
   text_layer_set_background_color(s_counter_layer, GColorClear);
   text_layer_set_text_alignment(s_counter_layer, GTextAlignmentCenter);
   layer_add_child(root, text_layer_get_layer(s_counter_layer));
 
-#ifdef PBL_ROUND
-  if (s_subtitle_layer) {
-    text_layer_set_background_color(s_subtitle_layer, GColorClear);
-    text_layer_set_text_alignment(s_subtitle_layer, GTextAlignmentCenter);
-    layer_add_child(root, text_layer_get_layer(s_subtitle_layer));
-  }
-#endif
+  s_subtitle_layer = text_layer_create(cr);
+  text_layer_set_font(s_subtitle_layer, fonts_get_system_font(FONT_KEY_GOTHIC_18));
+  text_layer_set_background_color(s_subtitle_layer, GColorClear);
+  text_layer_set_text_alignment(s_subtitle_layer, GTextAlignmentCenter);
+  layer_add_child(root, text_layer_get_layer(s_subtitle_layer));
+
   // Content layers above were added after the ring, which would otherwise draw them on
   // top of it; raise the ring back above them (matters on round screens).
   window_base_raise_ring_to_front();
@@ -744,7 +895,7 @@ static void window_appear(Window *window) {
 /**
  * @brief Window unload handler: destroy all text layers created at load time.
  * @details Calls window_base_unload() for the structural layers, then destroys the prayer
- *          name, counter, and subtitle text layers.
+ *          name, counter, subtitle, and cross glyph layers.
  * @param window The tracker window being unloaded.
  * @return void
  */
@@ -753,6 +904,7 @@ static void window_unload(Window *window) {
   text_layer_destroy(s_prayer_name_layer);
   text_layer_destroy(s_counter_layer);
   if (s_subtitle_layer) text_layer_destroy(s_subtitle_layer);
+  if (s_cross_glyph_layer) { layer_destroy(s_cross_glyph_layer); s_cross_glyph_layer = NULL; }
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────

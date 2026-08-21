@@ -406,8 +406,11 @@ var KEY_READINGS_TEXT    = 10013;
 
 // ── Daily Readings (Universalis) ──────────────────────────────────────────────
 // Fetches Mass readings from universalis.com for a YYYYMMDD date string.
-// API: http://universalis.com/Europe.England.Westminster/YYYYMMDD/jsonpmass.js
-// Returns JSONP: data = {...}; — we strip wrapper and parse JSON.
+// API: https://universalis.com/Europe.England.Westminster/YYYYMMDD/jsonpmass.js
+// Returns JSONP: universalisCallback({...}); — we strip the wrapper and parse the JSON.
+// Readings/Psalm/Gospel each come back as a single object (not an array!) under
+// Mass_R1 (first reading), Mass_R2 (second reading, Sundays/solemnities only),
+// Mass_Ps (psalm), and Mass_G (gospel) — verified against a live response.
 // Sends ReadingsTitle + ReadingsText to the watch (each max 512B due to message limit).
 
 function decodeHtmlEntities(str) {
@@ -418,8 +421,20 @@ function decodeHtmlEntities(str) {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&nbsp;/g, ' ')
+    // Universalis uses hex numeric entities for typographic punctuation (curly quotes,
+    // dashes, ellipsis); map the common ones to plain ASCII since Pebble's system fonts
+    // don't reliably cover those Unicode code points.
+    .replace(/&#x201[89];/gi, "'")
+    .replace(/&#x201[cd];/gi, '"')
+    .replace(/&#x201[34];/gi, '-')
+    .replace(/&#x2026;/gi, '...')
+    // Decimal numeric entities
     .replace(/&#(\d+);/g, function(m, d) {
       return String.fromCharCode(parseInt(d, 10));
+    })
+    // Any other hex numeric entities (fallback — may not render on Pebble's font)
+    .replace(/&#x([0-9a-f]+);/gi, function(m, h) {
+      return String.fromCharCode(parseInt(h, 16));
     });
 }
 
@@ -429,7 +444,7 @@ function stripHtml(str) {
 }
 
 function fetchDailyReadings(dateStr) {
-  var url = 'http://universalis.com/Europe.England.Westminster/' + dateStr + '/jsonpmass.js';
+  var url = 'https://universalis.com/Europe.England.Westminster/' + dateStr + '/jsonpmass.js';
   console.log('Fetching readings from: ' + url);
 
   var xhr = new XMLHttpRequest();
@@ -453,26 +468,19 @@ function fetchDailyReadings(dateStr) {
       if (start < 0 || end < 0) throw new Error('No JSON found');
       var json = JSON.parse(raw.substring(start, end + 1));
 
-      // Combine readings: Reading (Mass_R), Psalm (Mass_Ps), Gospel (Mass_G)
+      // Combine readings: First/Second Reading (Mass_R1/Mass_R2), Psalm (Mass_Ps),
+      // Gospel (Mass_G). Each is a single {heading?, source, text} object, not an array.
       var parts = [];
-      if (json.Mass_R) {
-        json.Mass_R.forEach(function(r) {
-          if (r.heading) parts.push('[' + decodeHtmlEntities(stripHtml(r.heading)) + ']');
-          if (r.text)    parts.push(decodeHtmlEntities(stripHtml(r.text)));
-        });
+      function addSection(section, fallbackLabel) {
+        if (!section) return;
+        var label = section.heading ? decodeHtmlEntities(stripHtml(section.heading)) : fallbackLabel;
+        if (label) parts.push('[' + label + ']');
+        if (section.text) parts.push(decodeHtmlEntities(stripHtml(section.text)));
       }
-      if (json.Mass_Ps) {
-        json.Mass_Ps.forEach(function(r) {
-          if (r.heading) parts.push('[Psalm]');
-          if (r.text)    parts.push(decodeHtmlEntities(stripHtml(r.text)));
-        });
-      }
-      if (json.Mass_G) {
-        json.Mass_G.forEach(function(r) {
-          if (r.heading) parts.push('[Gospel]');
-          if (r.text)    parts.push(decodeHtmlEntities(stripHtml(r.text)));
-        });
-      }
+      addSection(json.Mass_R1, 'Reading');
+      addSection(json.Mass_R2, 'Reading');
+      addSection(json.Mass_Ps, 'Psalm');
+      addSection(json.Mass_G,  'Gospel');
 
       // Build title from date string (YYYYMMDD → MM/DD/YYYY)
       var y = dateStr.substring(0, 4);

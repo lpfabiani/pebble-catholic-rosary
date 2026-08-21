@@ -408,7 +408,12 @@ static void prv_start_rosary(MysteryType mystery, uint16_t seq_index) {
 /**
  * @brief SimpleMenuLayer callback: resume a previously saved rosary session.
  * @details Reads the persisted mystery and seq_index from flash and calls prv_start_rosary().
- *          Only appears in the sub-menu when PERSIST_KEY_HAS_STATE exists.
+ *          Only appears in the sub-menu when PERSIST_KEY_HAS_STATE exists.  Clamps both
+ *          values to their valid ranges: an out-of-range mystery (e.g. leftover/corrupted
+ *          flash data from an older build) makes lang_mystery_family_short() return "",
+ *          which produced a garbled tracker title (just the decade number, e.g. "1") with
+ *          no family name — this is a defensive guard against that, regardless of exactly
+ *          how the stored value became invalid.
  * @param index Unused item index.
  * @param ctx   Unused context pointer.
  * @return void
@@ -416,6 +421,8 @@ static void prv_start_rosary(MysteryType mystery, uint16_t seq_index) {
 static void resume_selected(int index, void *ctx) {
   MysteryType m = (MysteryType)persist_read_int(PERSIST_KEY_MYSTERY);
   uint16_t    s = (uint16_t)persist_read_int(PERSIST_KEY_SEQ_INDEX);
+  if (m >= MYSTERY_COUNT) m = MYSTERY_JOYFUL;
+  if (s >= rosary_seq_len()) s = 0;
   prv_start_rosary(m, s);
 }
 

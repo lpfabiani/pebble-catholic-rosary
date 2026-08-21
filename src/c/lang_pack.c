@@ -194,10 +194,13 @@ static const char * const s_hc_mysteries[4][12] = {
 
 /**
  * Prayer strings per BLOB_PRAYER_* index: [bp][0]=title, [bp][1]=text.
- * On B&W platforms prayer texts are stripped to save flash.
+ * Stripped only on aplite, which has no Reader window at all (window_reader.c is
+ * compiled out via #if !defined(PBL_PLATFORM_APLITE)) — matches _MI() above.  Diorite
+ * *does* have a working Reader, so it needs real text; previously this also matched
+ * PBL_PLATFORM_DIORITE, leaving every fixed prayer blank on that platform.
  */
-#if defined(PBL_PLATFORM_APLITE) || defined(PBL_PLATFORM_DIORITE)
-#define _PT(s) ""   /* prayer text: empty on B&W */
+#if defined(PBL_PLATFORM_APLITE)
+#define _PT(s) ""   /* prayer text: empty on aplite (no Reader to show it) */
 #else
 #define _PT(s) s
 #endif
@@ -349,10 +352,10 @@ const char *lang_prayer_title(PrayerType p) {
 /**
  * @brief Return the full text for a prayer (hardcoded path).
  * @details Maps PrayerType → BlobPrayerIndex via s_prayer_to_blob[], then returns
- *          s_hc_prayers[bi][1].  On aplite and diorite texts are empty (_PT macro).
- *          PRAYER_ANNOUNCE_MYSTERY always returns "".
+ *          s_hc_prayers[bi][1].  On aplite text is empty (_PT macro) since aplite has no
+ *          Reader window to show it.  PRAYER_ANNOUNCE_MYSTERY always returns "".
  * @param p PrayerType to look up.
- * @return Prayer text string (may be "" on B&W), or "" if not found.
+ * @return Prayer text string (may be "" on aplite), or "" if not found.
  */
 const char *lang_prayer_text(PrayerType p) {
   if (p == PRAYER_ANNOUNCE_MYSTERY) return "";

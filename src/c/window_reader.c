@@ -9,6 +9,13 @@
 
 #define SCROLL_STEP   40
 #define SCROLL_BAR_W  10
+/** Size of the round-screen scroll arrow indicators, next to the ring's vertical center. */
+#define SCROLL_ARROW_W 18
+#define SCROLL_ARROW_H 16
+/** Vertical gap between the up and down arrows, straddling the ring's vertical center. */
+#define SCROLL_ARROW_GAP 6
+/** Gap kept between an arrow's outer edge and the true circular content boundary. */
+#define SCROLL_ARROW_MARGIN 6
 /** Appended after the prayer text when opened from the tracker, so the user knows the
  *  next Down press advances to the next prayer (mirrors advancing to the next bead). */
 #define NEXT_PRAYER_MARKER "\n\n-----"
@@ -29,8 +36,16 @@ static Window      *s_window;
 static ScrollLayer *s_scroll_layer;
 /** Text layer inside the scroll layer rendering the prayer body. */
 static TextLayer   *s_text_layer;
-/** Custom scroll-progress bar layer drawn on the right edge. */
+/** Custom scroll-progress bar layer drawn on the right edge (rect screens only). */
 static Layer       *s_scroll_progress_layer;
+#ifdef PBL_ROUND
+/** Up/down arrow indicators overlaid at the top/bottom of the content area (round screens
+ *  only), shown only when there's more content to scroll in that direction. Replace the
+ *  native ScrollLayer edge-shadow, which looked out of place hugging the inscribed content
+ *  rect rather than the true circular edge (same reasoning as the old custom bar). */
+static Layer       *s_scroll_arrow_up;
+static Layer       *s_scroll_arrow_down;
+#endif
 
 typedef enum {
   READER_MODE_TRACKER = 0, /**< Opened from tracker; auto-advance on bottom. */
@@ -199,17 +214,77 @@ static void scroll_progress_update(Layer *layer, GContext *ctx) {
 }
 #endif /* !PBL_ROUND */
 
+// ── Scroll arrows (round only) ────────────────────────────────────────────────
+#ifdef PBL_ROUND
+/**
+ * @brief Layer update proc: draw a small chevron pointing up.
+ * @param layer The arrow layer (just above the ring's vertical center).
+ * @param ctx   Graphics context.
+ * @return void
+ */
+static void prv_scroll_arrow_up_update(Layer *layer, GContext *ctx) {
+  ThemeColors tc = theme_get_colors();
+  GRect b = layer_get_bounds(layer);
+  int cx = b.origin.x + b.size.w / 2;
+  int top = b.origin.y + 2;
+  int bottom = b.origin.y + b.size.h - 2;
+  graphics_context_set_stroke_color(ctx, tc.dim);
+  graphics_context_set_stroke_width(ctx, 2);
+  graphics_draw_line(ctx, GPoint(cx - 6, bottom), GPoint(cx, top));
+  graphics_draw_line(ctx, GPoint(cx, top), GPoint(cx + 6, bottom));
+}
+
+/**
+ * @brief Layer update proc: draw a small chevron pointing down.
+ * @param layer The arrow layer (just below the ring's vertical center).
+ * @param ctx   Graphics context.
+ * @return void
+ */
+static void prv_scroll_arrow_down_update(Layer *layer, GContext *ctx) {
+  ThemeColors tc = theme_get_colors();
+  GRect b = layer_get_bounds(layer);
+  int cx = b.origin.x + b.size.w / 2;
+  int top = b.origin.y + 2;
+  int bottom = b.origin.y + b.size.h - 2;
+  graphics_context_set_stroke_color(ctx, tc.dim);
+  graphics_context_set_stroke_width(ctx, 2);
+  graphics_draw_line(ctx, GPoint(cx - 6, top), GPoint(cx, bottom));
+  graphics_draw_line(ctx, GPoint(cx, bottom), GPoint(cx + 6, top));
+}
+
+/**
+ * @brief Show/hide the up/down scroll arrows based on the current scroll position.
+ * @details Up arrow shows whenever the content is scrolled down at all (offset.y < 0);
+ *          down arrow shows whenever more content remains below the visible frame.  Both
+ *          naturally disappear at the very top/bottom of the prayer text.  Called after
+ *          building the scroll layers and on every content-offset change.
+ * @return void
+ */
+static void prv_update_scroll_arrows(void) {
+  if (!s_scroll_arrow_up || !s_scroll_arrow_down) return;
+  GPoint offset = scroll_layer_get_content_offset(s_scroll_layer);
+  GRect frame = layer_get_bounds(scroll_layer_get_layer(s_scroll_layer));
+  bool can_up   = offset.y < 0;
+  bool can_down = (-offset.y + frame.size.h) < s_content_h;
+  layer_set_hidden(s_scroll_arrow_up, !can_up);
+  layer_set_hidden(s_scroll_arrow_down, !can_down);
+}
+#endif /* PBL_ROUND */
+
 /**
  * @brief ScrollLayer callback: mark the progress bar dirty when scroll position changes.
  * @details Called by the Pebble ScrollLayer framework every time the content offset
- *          changes so the custom progress bar stays in sync.  No-op on round screens,
- *          where s_scroll_progress_layer is never created (see prv_build_scroll_layers).
+ *          changes.  Rect screens: keeps the custom progress bar in sync.  Round screens:
+ *          updates the up/down scroll arrows instead.
  * @param sl  The scroll layer (unused).
  * @param ctx Unused context pointer.
  * @return void
  */
 static void scroll_offset_changed(ScrollLayer *sl, void *ctx) {
   if (s_scroll_progress_layer) layer_mark_dirty(s_scroll_progress_layer);
+#ifdef PBL_ROUND
+  prv_update_scroll_arrows();
+#endif
 }
 
 // ── Loading animation ─────────────────────────────────────────────────────────
@@ -393,17 +468,24 @@ static const char *prv_prayer_font_key(void) {
 }
 
 /**
- * @brief Build the scroll layer, text layer, and progress bar for the READY state.
- * @details Creates s_scroll_layer inside the content rect, the text layer (fixed 4000 px
- *          tall) inside the scroll layer, and — rect screens only — s_scroll_progress_layer
- *          on the right edge (plus SCROLL_BAR_W reserved in the scroll layer's own frame).
- *          Round screens instead enable Pebble's native ScrollLayer edge-shadow indicator
- *          and skip the custom bar entirely, since its position (just past the inscribed
- *          content rect) doesn't sit against the true circular edge.  Font is
- *          g_settings.font_size via prv_prayer_font_key().  Measures the actual text height
- *          via graphics_text_layout_get_content_size() and sets the scroll content size.
- *          Finishes by calling window_base_raise_ring_to_front() so the bead ring (round
- *          screens) always renders above this newly-added content.
+ * @brief Build the scroll layer, text layer, and scroll indicator for the READY state.
+ * @details Creates s_scroll_layer inside the content rect (full content_w — never narrowed
+ *          for the arrows below), the text layer (fixed 4000 px tall) inside the scroll
+ *          layer, and a scroll indicator: on rect screens s_scroll_progress_layer (a
+ *          proportional bar on the right edge, plus SCROLL_BAR_W reserved in the scroll
+ *          layer's own frame); on round screens s_scroll_arrow_up/s_scroll_arrow_down (small
+ *          chevrons just outside the text area's own right edge, straddling the ring's
+ *          vertical center — the circle's widest point, and so the row with the most
+ *          genuine empty space between content_rect's edge and the ring's true inner
+ *          boundary, clamped per-row via window_base_round_chord_half_at_y() as a safety
+ *          net; shown only when there's more content in that direction).  The native
+ *          ScrollLayer edge-shadow is disabled on both — on round it doesn't hug the true
+ *          circular edge either, hence the arrows.  Font is g_settings.font_size via
+ *          prv_prayer_font_key().  Measures the actual text height via
+ *          graphics_text_layout_get_content_size(), sets the scroll content size, and (round)
+ *          sets initial arrow visibility via prv_update_scroll_arrows().  Finishes by calling
+ *          window_base_raise_ring_to_front() so the bead ring (round screens) always renders
+ *          above this newly-added content.
  * @param root Root layer of the reader window.
  * @param text Null-terminated prayer text to display; NEXT_PRAYER_MARKER is appended
  *             internally when opened from the tracker.
@@ -418,11 +500,31 @@ static void prv_build_scroll_layers(Layer *root, const char *text) {
   int scroll_y = s_layout.content_rect.origin.y;
   int scroll_h = s_layout.scroll_h;
 
+#ifdef PBL_ROUND
+  // Scroll arrows sit just outside the text area's own (unshrunk) right edge, straddling
+  // the ring's vertical center rather than the content area's top/bottom.  The circle is
+  // widest at its vertical center, so that's where the most genuine empty space naturally
+  // exists between content_rect's edge (sized conservatively for the row it was computed
+  // from) and the ring's true inner boundary — no need to narrow the text layer at all.
+  int cy = layer_get_bounds(root).size.h / 2;
+  int arrow_up_y   = cy - SCROLL_ARROW_H - SCROLL_ARROW_GAP / 2;
+  int arrow_down_y = cy + SCROLL_ARROW_GAP / 2;
+  int arrow_x = text_x + text_w;
+  // Safety clamp: stay within the true circular boundary at each arrow's own row, in case
+  // a given screen's ring geometry leaves less headroom than usual at the vertical center.
+  int chord_half_up   = window_base_round_chord_half_at_y(arrow_up_y   + SCROLL_ARROW_H / 2);
+  int chord_half_down = window_base_round_chord_half_at_y(arrow_down_y + SCROLL_ARROW_H / 2);
+  int safe_chord_half = chord_half_up < chord_half_down ? chord_half_up : chord_half_down;
+  int cx = layer_get_bounds(root).size.w / 2;
+  int max_arrow_x = cx + safe_chord_half - SCROLL_ARROW_MARGIN - SCROLL_ARROW_W;
+  if (arrow_x > max_arrow_x) arrow_x = max_arrow_x;
+  if (arrow_x < text_x) arrow_x = text_x;
+#endif
+
   s_content_w = text_w;
 
   /* Scroll layer */
 #ifdef PBL_ROUND
-  // Round: no custom progress bar (see below), so no need to reserve SCROLL_BAR_W.
   s_scroll_layer = scroll_layer_create(GRect(text_x, scroll_y, text_w, scroll_h));
 #else
   s_scroll_layer = scroll_layer_create(
@@ -430,15 +532,10 @@ static void prv_build_scroll_layers(Layer *root, const char *text) {
 #endif
   scroll_layer_set_callbacks(s_scroll_layer,
     (ScrollLayerCallbacks){ .content_offset_changed_handler = scroll_offset_changed });
-#ifdef PBL_ROUND
-  // Round: use Pebble's native edge-shadow scroll indicator instead of the custom bar.
-  // The custom bar sits just past the inscribed content rect, not the true circular edge,
-  // so on round screens it renders as a straight bar floating mid-circle rather than
-  // hugging the boundary.
-  scroll_layer_set_shadow_hidden(s_scroll_layer, false);
-#else
+  // Native ScrollLayer edge-shadow is never used: on rect it was already off; on round it
+  // looked out of place too (a straight-edge gradient that doesn't hug the true circular
+  // boundary). Round screens get the custom up/down arrows below instead.
   scroll_layer_set_shadow_hidden(s_scroll_layer, true);
-#endif
   layer_add_child(root, scroll_layer_get_layer(s_scroll_layer));
 
   /* Text layer inside scroll */
@@ -451,11 +548,23 @@ static void prv_build_scroll_layers(Layer *root, const char *text) {
   scroll_layer_add_child(s_scroll_layer, text_layer_get_layer(s_text_layer));
 
 #ifndef PBL_ROUND
-  /* Scroll progress bar (rect only — round uses the native shadow above) */
+  /* Scroll progress bar (rect only — round uses the up/down arrows below) */
   s_scroll_progress_layer = layer_create(
     GRect(text_x + text_w, scroll_y, SCROLL_BAR_W, scroll_h));
   layer_set_update_proc(s_scroll_progress_layer, scroll_progress_update);
   layer_add_child(root, s_scroll_progress_layer);
+#else
+  /* Scroll arrows (round only): positioned above, straddling the ring's vertical center,
+   * sharing the same x (vertically aligned) computed above.  Visibility set below once
+   * s_content_h is known. */
+  s_scroll_arrow_up = layer_create(GRect(arrow_x, arrow_up_y, SCROLL_ARROW_W, SCROLL_ARROW_H));
+  layer_set_update_proc(s_scroll_arrow_up, prv_scroll_arrow_up_update);
+  layer_add_child(root, s_scroll_arrow_up);
+
+  s_scroll_arrow_down = layer_create(
+    GRect(arrow_x, arrow_down_y, SCROLL_ARROW_W, SCROLL_ARROW_H));
+  layer_set_update_proc(s_scroll_arrow_down, prv_scroll_arrow_down_update);
+  layer_add_child(root, s_scroll_arrow_down);
 #endif
 
   /* Measure content height */
@@ -467,6 +576,10 @@ static void prv_build_scroll_layers(Layer *root, const char *text) {
     GTextAlignmentLeft);
   s_content_h = content_size.h + 4;
   scroll_layer_set_content_size(s_scroll_layer, GSize(s_content_w, s_content_h));
+
+#ifdef PBL_ROUND
+  prv_update_scroll_arrows();
+#endif
 
   window_base_raise_ring_to_front();
 }
@@ -487,6 +600,10 @@ static void prv_apply_theme(void) {
   if (s_text_layer) text_layer_set_text_color(s_text_layer, tc.primary);
   if (s_scroll_progress_layer) layer_mark_dirty(s_scroll_progress_layer);
   if (s_error_layer) text_layer_set_text_color(s_error_layer, tc.primary);
+#ifdef PBL_ROUND
+  if (s_scroll_arrow_up)   layer_mark_dirty(s_scroll_arrow_up);
+  if (s_scroll_arrow_down) layer_mark_dirty(s_scroll_arrow_down);
+#endif
 }
 
 // ── Button handlers ───────────────────────────────────────────────────────────
@@ -643,11 +760,19 @@ static void window_load(Window *window) {
   s_scroll_layer = NULL;
   s_text_layer   = NULL;
   s_scroll_progress_layer = NULL;
+#ifdef PBL_ROUND
+  s_scroll_arrow_up   = NULL;
+  s_scroll_arrow_down = NULL;
+#endif
 
   const char *title = prv_resolve_title();
   const char *text  = prv_resolve_text();
 
-  bool show_ring = (s_mode != READER_MODE_READINGS);
+  // The bead ring/column reflects g_state.seq_index, which only means anything when the
+  // Reader was opened from an active Rosary (TRACKER mode). PRAYER/EXTRA (Prayer Drawer
+  // lookups, not tied to any rosary position) and READINGS (no rosary context at all)
+  // would otherwise show a stale/unrelated bead position.
+  bool show_ring = (s_mode == READER_MODE_TRACKER);
   s_layout = window_base_load(window, show_ring, title);
 
   if (text != NULL) {
@@ -700,6 +825,10 @@ static void window_unload(Window *window) {
     layer_destroy(s_scroll_progress_layer);
     s_scroll_progress_layer = NULL;
   }
+#ifdef PBL_ROUND
+  if (s_scroll_arrow_up)   { layer_destroy(s_scroll_arrow_up);   s_scroll_arrow_up   = NULL; }
+  if (s_scroll_arrow_down) { layer_destroy(s_scroll_arrow_down); s_scroll_arrow_down = NULL; }
+#endif
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -787,7 +916,10 @@ void reader_window_prepare_readings(void) {
  *
  * If the window is visible and in the LOADING state, cancels the animation
  * and retry timers, builds the scroll and text layers, and transitions to
- * READER_STATE_READY.
+ * READER_STATE_READY.  Also re-resolves and re-applies the title: for
+ * READER_MODE_READINGS the title at window-load time is just the "Loading..."
+ * placeholder set synchronously before the request even goes out — the real title
+ * (and whether it needs to marquee-scroll) is only known once this fires.
  */
 void reader_window_prayer_received(void) {
   if (!s_window || !window_is_loaded(s_window)) return;
@@ -804,6 +936,7 @@ void reader_window_prayer_received(void) {
   }
 
   s_state = READER_STATE_READY;
+  window_base_set_title(prv_resolve_title());
   Layer *root = window_get_root_layer(s_window);
   prv_build_scroll_layers(root, text);
   prv_apply_theme();

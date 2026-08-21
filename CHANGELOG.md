@@ -2,6 +2,54 @@
 
 All notable changes to Catholic Rosary will be documented in this file.
 
+## [1.1.0] - 2026-08-21
+
+### Added
+
+- **Phone-side font size setting** — "Prayer Text Size" in the companion app's Settings
+  page (Small/Medium/Large), synced with the on-watch Font Size setting the same way
+  Theme and Auto-advance already are.
+- **Quick Rosary Mode toggle** — repeated at the end of the Rosary menu for fast access,
+  alongside the existing Settings entry.
+- **Cross glyph** — the Sign of the Cross, both at the start of the Introduction and the
+  end of the Conclusion, now shows a drawn cross on the Tracker instead of a text label.
+- **Round-screen scroll indicators** — small up/down arrows next to the bead ring, shown
+  only when there's more prayer text in that direction, replacing the native edge-shadow
+  (which didn't follow the ring's true circular boundary).
+
+### Changed
+
+- **Traditional mode now only affects the Tracker.** The Reader shows every individual
+  prayer's full text in both modes; Traditional mode only changes how many presses the
+  Tracker needs per physical bead (Complete stops on every prayer there too).
+- The Tracker's next-unbeaded-prayer subtitle hint (Traditional mode) now takes priority
+  over the Announce Mystery reflection prompt whenever both would otherwise apply, and now
+  also covers the Sign of the Cross and the last Hail Mary of every decade.
+- The round-screen bead ring shows the same fixed set of physical beads in Traditional and
+  Complete mode, matching the rect bead strip.
+- The Tracker's prayer name/counter/subtitle block now uses the same dynamic,
+  content-aware layout on round and rect screens alike, instead of rect using fixed
+  spacing regardless of which parts actually had text.
+- Prayer Drawer entries no longer show the bead ring/tracker, since they aren't tied to an
+  active Rosary session.
+
+### Fixed
+
+- **Daily Readings didn't work at all** — a watch/phone message-key mismatch meant
+  responses were silently dropped before ever reaching the screen; separately, the
+  phone-side parser used the wrong Universalis JSON field names and shape, and left some
+  HTML entities undecoded in the fetched text.
+- **Diorite showed no prayer text** — it was incorrectly grouped with Aplite (which has no
+  Reader window at all) in a flash-saving text-stripping macro.
+- Occasional garbled Tracker title (e.g. just "1") caused by an unvalidated persisted
+  Mystery value after a resume.
+- Long mystery/decade names silently clipped on chalk's narrower round screen; assorted
+  round-screen layout, title-marquee sizing, and scroll-arrow positioning fixes.
+- Reader title bar background could mismatch its text color in Daily Readings mode.
+- Round-screen Reader content had a stray gap under the title bar, and the bead ring could
+  render behind Reader content instead of in front of it.
+- Prayer name text's descenders (g, y, j, ...) could render clipped against the line below.
+
 ## [1.0.0] - 2026-08-20
 
 Initial release.

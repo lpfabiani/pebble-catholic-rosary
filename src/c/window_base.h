@@ -75,3 +75,15 @@ void window_base_set_title(const char *title);
 // must never visually cover the ring/column or the decade strip. No-op for
 // whichever layer doesn't exist (show_ring was false, or round has no strip).
 void window_base_raise_ring_to_front(void);
+
+// ── window_base_round_chord_half_at_y ─────────────────────────────────────────
+//
+// Round platforms only — not compiled/defined on rect; only call this from
+// within an #ifdef PBL_ROUND block. Returns the ring's inner-circle chord
+// half-width (px from screen center) at absolute screen row y — how much
+// horizontal room is actually available at that height without overlapping
+// the bead ring or being clipped by the round bezel. A rectangle sized for
+// one row isn't safe at every row, so callers positioning an element at a
+// specific height (e.g. the Reader's scroll arrows) should use this instead
+// of assuming content_rect's fixed width applies everywhere.
+int window_base_round_chord_half_at_y(int y);

@@ -1,7 +1,16 @@
+// Reads the version straight from package.json (same pattern already used elsewhere in
+// this bundle for JSON requires, e.g. lang_manifest.json in index.js) so this label can't
+// drift out of sync with an actual version bump.
+var pkg = require('../../package.json');
+
 module.exports = [
   {
     "type": "heading",
     "defaultValue": "Catholic Rosary Settings"
+  },
+  {
+    "type": "text",
+    "defaultValue": "Version " + pkg.version
   },
   {
     "type": "text",
@@ -64,6 +73,18 @@ module.exports = [
           { "label": "Dark", "value": "0" },
           { "label": "Light", "value": "1" },
           { "label": "Color (mystery theme)", "value": "2" }
+        ]
+      },
+      {
+        "type": "select",
+        "messageKey": "SettingFontSize",
+        "defaultValue": "1",
+        "label": "Prayer Text Size",
+        "description": "Size of the prayer text shown in the Reader.",
+        "options": [
+          { "label": "Small", "value": "0" },
+          { "label": "Medium", "value": "1" },
+          { "label": "Large", "value": "2" }
         ]
       }
     ]
