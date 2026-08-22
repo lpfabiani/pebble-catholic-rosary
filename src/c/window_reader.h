@@ -40,3 +40,31 @@ void reader_window_prayer_received(void);
  * @param error_code Error code (PRAYER_ERR_* values from main.c).
  */
 void reader_window_prayer_failed(int error_code);
+
+/**
+ * Called by main.c when the watch's own AppMessage send of a ReadingsRequest (or, in
+ * TESTING builds, a PingRequest) fails (app_message_outbox_failed) — distinct from
+ * reader_window_prayer_failed(), which handles a PrayerError *response* from the phone.
+ * This is the watch's own outbound send failing before it ever reaches the phone, so there
+ * is nothing to retry; shows the error immediately instead of waiting for the timeout to
+ * elapse. No-ops unless the reader is visible, LOADING, and in Daily Readings (or Ping)
+ * mode.
+ */
+void reader_window_request_send_failed(void);
+
+#if TESTING
+/**
+ * Prepare reader to run a diagnostic "ping" round-trip to the phone — a minimal AppMessage
+ * exchange with no network call on the phone side, used to isolate whether the
+ * watch<->phone<->pkjs pipeline itself is alive, independent of any XHR/fetch behavior.
+ */
+void reader_window_prepare_ping(void);
+
+/**
+ * Called by main.c when MESSAGE_KEY_PingResponse arrives.
+ * If the reader is visible and in the LOADING state in Ping mode, cancels the timeout
+ * timer, shows the reply text, and transitions to READY state.
+ * @param text The reply text sent by pkjs.
+ */
+void reader_window_ping_received(const char *text);
+#endif /* TESTING */

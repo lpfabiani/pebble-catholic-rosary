@@ -33,9 +33,18 @@
  *   … (up to 8 extra prayers)
  */
 
+// ── Diagnostics flag ──────────────────────────────────────────────────────────
+// JS counterpart of the C-side TESTING macro (src/c/rosary_data.h) — flip them together.
+// When true, enables the diagnostic tooling used while debugging watch<->phone
+// communication: the PingRequest AppMessage handler here, and the "Diagnostics" section
+// (Universalis connectivity test button) in the Clay config page (src/pkjs/config.js).
+// Off by default: the underlying Daily Readings bug is fixed.
+var TESTING = false;
+
 var Clay = require('@rebble/clay');
 var clayConfig = require('./config');
-var clay = new Clay(clayConfig);
+var customClay = require('./custom-clay');
+var clay = new Clay(clayConfig, customClay);
 
 // ── Manifest & pack cache ─────────────────────────────────────────────────────
 
@@ -403,6 +412,7 @@ var KEY_PACK_NACK        = 10010;
 var KEY_READINGS_REQUEST = 10011;
 var KEY_READINGS_TITLE   = 10012;
 var KEY_READINGS_TEXT    = 10013;
+var KEY_PING_REQUEST     = 10015;
 
 // ── Daily Readings (Universalis) ──────────────────────────────────────────────
 // Fetches Mass readings from universalis.com for a YYYYMMDD date string.
@@ -443,31 +453,54 @@ function stripHtml(str) {
   return str.replace(/<[^>]*>/g, '');
 }
 
+// Daily Readings request timeout. The emulator's XHR runs on the dev machine's own network
+// stack; on real hardware it runs inside the phone's companion app over the phone's
+// WiFi/cellular connection, which can be far slower (or blocked at a level we can't see
+// from here) — give it a generous but bounded window before giving up, so the watch shows
+// a clear error instead of sitting on "Loading..." forever. This is a manual JS-level
+// setTimeout rather than xhr.timeout/ontimeout — see the onreadystatechange comment below
+// for why.
+var READINGS_XHR_TIMEOUT_MS = 15000;
+
+// Universalis serves its JSONP payload without an Access-Control-Allow-Origin header
+// (verified against a live response), so in any CORS-enforcing JS environment — such as
+// the WebView the phone's companion app runs pkjs in — a cross-origin XMLHttpRequest is
+// blocked by the browser (onerror, status=0) even though the phone reached the server
+// fine. The simulator's Node-based pkjs enforces no CORS, which is why XHR works there
+// but not on real hardware. A <script> tag is exempt from CORS, and jsonpmass.js is a
+// genuine JSONP endpoint that calls universalisCallback({...}) — so when a DOM is
+// available we can always fall back to classic JSONP script injection.
+function fetchViaJsonp(url, timeoutMs, onSuccess, onError) {
+  var done = false;
+  var timeoutHandle;
+  var script = document.createElement('script');
+
+  function finish(fn, arg) {
+    if (done) return;
+    done = true;
+    clearTimeout(timeoutHandle);
+    // Neutralise the fixed-name global callback and drop the script node.
+    window.universalisCallback = function() {};
+    if (script.parentNode) script.parentNode.removeChild(script);
+    fn(arg);
+  }
+
+  window.universalisCallback = function(data) { finish(onSuccess, data); };
+  timeoutHandle = setTimeout(function() { finish(onError, 'timeout'); }, timeoutMs);
+
+  script.onerror = function() { finish(onError, 'script load error'); };
+  script.src = url;
+  (document.head || document.documentElement).appendChild(script);
+}
+
 function fetchDailyReadings(dateStr) {
   var url = 'https://universalis.com/Europe.England.Westminster/' + dateStr + '/jsonpmass.js';
   console.log('Fetching readings from: ' + url);
 
-  var xhr = new XMLHttpRequest();
-  xhr.open('GET', url);
-  xhr.onload = function() {
-    if (xhr.status !== 200) {
-      console.error('Readings fetch failed: ' + xhr.status);
-      Pebble.sendAppMessage({
-        'ReadingsTitle': 'Error',
-        'ReadingsText':  'Could not fetch readings (' + xhr.status + ')'
-      });
-      return;
-    }
-
+  // Shared success path: takes the parsed Universalis object regardless of whether it
+  // arrived via XHR or the JSONP fallback.
+  function processReadings(json) {
     try {
-      // Response is JSONP like: data = {...};
-      var raw = xhr.responseText;
-      // Strip JSONP wrapper: find first '{' and last '}'
-      var start = raw.indexOf('{');
-      var end   = raw.lastIndexOf('}');
-      if (start < 0 || end < 0) throw new Error('No JSON found');
-      var json = JSON.parse(raw.substring(start, end + 1));
-
       // Combine readings: First/Second Reading (Mass_R1/Mass_R2), Psalm (Mass_Ps),
       // Gospel (Mass_G). Each is a single {heading?, source, text} object, not an array.
       var parts = [];
@@ -505,39 +538,148 @@ function fetchDailyReadings(dateStr) {
       console.error('Readings parse error: ' + e);
       Pebble.sendAppMessage({
         'ReadingsTitle': 'Parse Error',
-        'ReadingsText':  '' + e
+        'ReadingsText':  '' + e + '\n\nURL: ' + url
       });
     }
-  };
-  xhr.onerror = function() {
-    console.error('Readings XHR error');
+  }
+
+  function handleHttpError(status) {
+    console.error('Readings fetch failed: ' + status);
     Pebble.sendAppMessage({
-      'ReadingsTitle': 'Network Error',
-      'ReadingsText':  'Could not reach universalis.com'
+      'ReadingsTitle': 'HTTP Error ' + status,
+      'ReadingsText':  'Server returned status ' + status + ' for:\n' + url
+    });
+  }
+
+  // The XHR either got no response or was blocked (a CORS block also lands here with
+  // status=0). If a DOM is available, retry via JSONP script injection, which is exempt
+  // from CORS; only report failure to the watch when that path fails too (or no DOM).
+  function handleXhrFailure(why) {
+    if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+      console.log('Readings XHR failed (' + why + '), falling back to JSONP script injection');
+      fetchViaJsonp(url, READINGS_XHR_TIMEOUT_MS, processReadings, function(reason) {
+        console.error('Readings JSONP fallback failed: ' + reason);
+        Pebble.sendAppMessage({
+          'ReadingsTitle': 'Network Error',
+          'ReadingsText':  'Could not reach universalis.com (XHR: ' + why + '; JSONP: ' +
+                            reason + '). Check the phone\'s internet connection ' +
+                            '(WiFi/cellular data).'
+        });
+      });
+    } else {
+      console.error('Readings fetch failed (' + why + '), no DOM for JSONP fallback');
+      Pebble.sendAppMessage({
+        'ReadingsTitle': 'Network Error',
+        'ReadingsText':  'Could not reach universalis.com (' + why + '). This can mean no ' +
+                          'internet connection on the phone, or the request was blocked.'
+      });
+    }
+  }
+
+  var xhr = new XMLHttpRequest();
+  var done = false;
+  var timeoutHandle;
+
+  // Ensures exactly one outcome is ever reported for this request, regardless of which
+  // event fires (or races) below.
+  function finish(fn, arg) {
+    if (done) return;
+    done = true;
+    clearTimeout(timeoutHandle);
+    fn(arg);
+  }
+
+  timeoutHandle = setTimeout(function() {
+    finish(handleXhrFailure, 'timeout after ' + (READINGS_XHR_TIMEOUT_MS / 1000) + 's');
+  }, READINGS_XHR_TIMEOUT_MS);
+
+  xhr.open('GET', url);
+  // Driven by onreadystatechange/readyState===4 rather than onload/onerror/xhr.timeout:
+  // those rely on load-event support that PebbleKit JS's on-device XHR implementation
+  // (distinct from the simulator's Node-based one) may not fire reliably. onreadystatechange
+  // is the older, more universally-supported XHR signal — this mirrors the approach used by
+  // Pebble.js's own bundled ajax helper. onerror is kept as a belt-and-suspenders fallback;
+  // finish()'s done-guard makes it safe if both somehow fire.
+  xhr.onreadystatechange = function() {
+    if (xhr.readyState !== 4) return;
+    finish(function() {
+      if (xhr.status === 0) {
+        handleXhrFailure('status=0, blocked or unreachable');
+      } else if (xhr.status >= 200 && xhr.status < 300) {
+        // Response is JSONP like: universalisCallback({...}); — strip the wrapper.
+        var raw = xhr.responseText;
+        var start = raw.indexOf('{');
+        var end   = raw.lastIndexOf('}');
+        var json = null;
+        try {
+          if (start < 0 || end < 0) throw new Error('No JSON found');
+          json = JSON.parse(raw.substring(start, end + 1));
+        } catch(e) {
+          console.error('Readings parse error: ' + e);
+          Pebble.sendAppMessage({
+            'ReadingsTitle': 'Parse Error',
+            'ReadingsText':  '' + e + '\n\nURL: ' + url
+          });
+        }
+        if (json) processReadings(json);
+      } else {
+        handleHttpError(xhr.status);
+      }
     });
   };
+  xhr.onerror = function() { finish(handleXhrFailure, 'connection error'); };
   xhr.send();
 }
 
 // ── AppMessage receive ────────────────────────────────────────────────────────
 
+// Watch→JS payloads arrive keyed differently depending on the runtime: the SDK emulator
+// (pypkjs) delivers the raw numeric AppMessage keys (messageKeys index + 10000), while the
+// real phone apps resolve them back to their declared string names ("ReadingsRequest") per
+// the official PebbleKit JS behavior. Only checking the numeric form made the handler
+// silently ignore every watch request on real hardware — the watch's send was ACKed at the
+// Bluetooth level, pkjs matched nothing and never replied, and the watch sat in "No
+// response from phone" until its timeout. Always look up both forms.
+function payloadValue(payload, name, numericKey) {
+  return payload[name] !== undefined ? payload[name] : payload[numericKey];
+}
+
 Pebble.addEventListener('appmessage', function(e) {
-  console.log('appmessage received: keys=' + Object.keys(e.payload).join(','));
+  console.log('appmessage received: ' + JSON.stringify(e.payload));
   var payload = e.payload;
 
+  // PingRequest: diagnostic round-trip — reply immediately, no network/XHR involved. Used
+  // by the Settings menu's "Test Phone Connection" row (TESTING builds only) to isolate
+  // whether the watch<->phone<->pkjs AppMessage pipeline itself is alive, independent of
+  // whether pkjs's XHR to Universalis works.
+  if (TESTING && payloadValue(payload, 'PingRequest', KEY_PING_REQUEST) !== undefined) {
+    console.log('PingRequest received, replying');
+    Pebble.sendAppMessage(
+      { 'PingResponse': 'Pong! Phone received this at ' + new Date().toLocaleTimeString() },
+      function() { console.log('PingResponse sent OK'); },
+      function(e) { console.error('PingResponse send failed: ' + JSON.stringify(e)); }
+    );
+    return;
+  }
+
   // ReadingsRequest: watch wants daily readings for a YYYYMMDD date
-  if (payload[KEY_READINGS_REQUEST] !== undefined) {
-    var dateStr = payload[KEY_READINGS_REQUEST];
-    if (typeof dateStr === 'string' && dateStr.length === 8) {
+  var readingsVal = payloadValue(payload, 'ReadingsRequest', KEY_READINGS_REQUEST);
+  if (readingsVal !== undefined) {
+    var dateStr = String(readingsVal);
+    if (dateStr.length === 8) {
       console.log('ReadingsRequest for date: ' + dateStr);
       setTimeout(function() { fetchDailyReadings(dateStr); }, 100);
+    } else {
+      console.error('ReadingsRequest with unexpected date value: ' + dateStr);
     }
     return;
   }
 
   // PackRequest: watch wants a language pack (sent as cstring)
-  if (payload[KEY_PACK_REQ] !== undefined && payload[KEY_PACK_HEADER] === undefined) {
-    var langCode = payload[KEY_PACK_REQ];
+  var packReqVal = payloadValue(payload, 'PackRequest', KEY_PACK_REQ);
+  if (packReqVal !== undefined &&
+      payloadValue(payload, 'PackHeader', KEY_PACK_HEADER) === undefined) {
+    var langCode = packReqVal;
     if (typeof langCode === 'string' && langCode.length > 0) {
       console.log('PackRequest received for: ' + langCode);
       s_transfer = null; // cancel any in-flight transfer
@@ -549,8 +691,9 @@ Pebble.addEventListener('appmessage', function(e) {
   }
 
   // PackAck: watch received a chunk, send the next one
-  if (payload[KEY_PACK_ACK] !== undefined && s_transfer) {
-    var ackIndex = payload[KEY_PACK_ACK];
+  var ackVal = payloadValue(payload, 'PackAck', KEY_PACK_ACK);
+  if (ackVal !== undefined && s_transfer) {
+    var ackIndex = ackVal;
     console.log('PackAck received: index=' + ackIndex);
     resetTimeout();
 
@@ -573,8 +716,9 @@ Pebble.addEventListener('appmessage', function(e) {
   }
 
   // PackNack: watch wants chunk resent
-  if (payload[KEY_PACK_NACK] !== undefined && s_transfer) {
-    var nackIndex = payload[KEY_PACK_NACK];
+  var nackVal = payloadValue(payload, 'PackNack', KEY_PACK_NACK);
+  if (nackVal !== undefined && s_transfer) {
+    var nackIndex = nackVal;
     resetTimeout();
     console.log('PackNack for chunk ' + nackIndex + ', resending');
     sendChunk(nackIndex);

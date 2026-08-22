@@ -2,3 +2,4 @@ node_modules/
 build/
 .lock-waf_linux_build
 *.pbw
+design.md

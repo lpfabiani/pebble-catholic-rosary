@@ -1,7 +1,7 @@
 {
   "name": "catholic-rosary",
   "author": "Catholic Rosary App",
-  "version": "1.1.0",
+  "version": "1.1.6",
   "keywords": ["pebble-app"],
   "private": true,
   "dependencies": {
@@ -32,7 +32,9 @@
       "ReadingsRequest",
       "ReadingsTitle",
       "ReadingsText",
-      "SettingFontSize"
+      "SettingFontSize",
+      "PingRequest",
+      "PingResponse"
     ],
     "resources": {
       "media": [

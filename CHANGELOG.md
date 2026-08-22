@@ -2,6 +2,32 @@
 
 All notable changes to Catholic Rosary will be documented in this file.
 
+## [1.1.6] - 2026-08-22
+
+### Fixed
+
+- **Daily Readings failed on real hardware** ("No response from phone") while working in
+  the emulator. Root cause: Universalis serves its JSONP payload without CORS headers, so
+  the phone companion app's webview-based XHR silently blocked the response on real
+  devices (the emulator's XHR runs on the dev machine and isn't subject to the same
+  restriction). The fetch now falls back to classic JSONP `<script>` injection — exempt
+  from CORS — whenever XHR is blocked, and drives XHR completion off
+  `onreadystatechange` with a manual JS timeout instead of `onload`/`xhr.timeout` events
+  that PebbleKit JS's on-device XHR may never fire.
+- Distinct watch-side error messages for each Daily Readings failure mode ("Phone not
+  connected", "No response from phone", "Couldn't send request", HTTP/network/parse
+  errors with details), instead of loading forever or a single generic error.
+
+### Changed
+
+- All diagnostic tooling added while chasing this bug (Settings → "Test Phone Connection"
+  ping round-trip on the watch, the "Diagnostics" Universalis test button in the phone
+  config page, and the pkjs ping responder) is now compiled out of normal builds behind a
+  `TESTING` flag, off by default (`src/c/rosary_data.h` for the watch, matching `TESTING`
+  constants in `src/pkjs/index.js` and `src/pkjs/config.js` for the phone).
+
+Versions 1.1.1–1.1.5 were unreleased diagnostic iterations of this investigation.
+
 ## [1.1.0] - 2026-08-21
 
 ### Added

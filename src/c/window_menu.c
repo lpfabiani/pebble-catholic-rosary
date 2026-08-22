@@ -7,6 +7,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+// App version shown at the end of the Settings menu. The watch firmware has no automatic
+// way to read package.json's "version" (unlike src/pkjs, which reads it directly via
+// require()) — keep this in sync by hand whenever that field is bumped.
+#define APP_VERSION "1.1.6"
+
 // ── Externs ───────────────────────────────────────────────────────────────────
 extern RosaryState g_state;
 void save_rosary_state(void);
@@ -54,10 +59,28 @@ static Window          *s_readings_window;
 static SimpleMenuLayer *s_readings_menu_layer;
 
 // ── Settings items ────────────────────────────────────────────────────────────
-#ifdef PBL_ROUND
-#define NUM_SETTINGS_ITEMS 8
+// "Test Phone Connection" (a diagnostic ping round-trip through window_reader; TESTING
+// builds only) is only available where window_reader's reader_window_prepare_ping()/
+// reader_window_get() exist, i.e. everywhere except aplite (see window_reader.c's
+// PBL_PLATFORM_APLITE guard).
+#if TESTING && !defined(PBL_PLATFORM_APLITE)
+#define SETTINGS_HAS_TEST_ROW 1
 #else
-#define NUM_SETTINGS_ITEMS 7
+#define SETTINGS_HAS_TEST_ROW 0
+#endif
+
+#ifdef PBL_ROUND
+#define NUM_SETTINGS_ITEMS (9 + SETTINGS_HAS_TEST_ROW)
+#else
+#define NUM_SETTINGS_ITEMS (8 + SETTINGS_HAS_TEST_ROW)
+#endif
+
+#if SETTINGS_HAS_TEST_ROW
+#ifdef PBL_ROUND
+#define SETTINGS_IDX_TEST_CONNECTION 8
+#else
+#define SETTINGS_IDX_TEST_CONNECTION 7
+#endif
 #endif
 /** Menu items for each individual setting row. */
 static SimpleMenuItem    s_settings_items[NUM_SETTINGS_ITEMS];
@@ -174,8 +197,8 @@ static void prv_save_settings_local(void) {
  * @brief Populate s_settings_items[] with current settings values as subtitles.
  * @details Formats the subtitle buffers for every settings row (Language, Fatima Prayer,
  *          Vibration, Theme, Font Size, Auto-advance, Rosary Mode, and Beads on round) using
- *          the current g_settings values.  Must be called before (re-)creating the settings
- *          SimpleMenuLayer.
+ *          the current g_settings values, then appends a read-only "Version" row (APP_VERSION)
+ *          as the last item.  Must be called before (re-)creating the settings SimpleMenuLayer.
  * @return void
  */
 static void prv_build_settings_items(void) {
@@ -243,6 +266,21 @@ static void prv_build_settings_items(void) {
     .subtitle = s_sub_bead_dir,
   };
 #endif
+
+#if SETTINGS_HAS_TEST_ROW
+  s_settings_items[SETTINGS_IDX_TEST_CONNECTION] = (SimpleMenuItem){
+    .title    = "Test Phone Connection",
+    .subtitle = "Diagnose Daily Readings",
+  };
+#endif
+
+  // Always the last row (index NUM_SETTINGS_ITEMS - 1, so it stays last regardless of
+  // whether Beads is present). Informational only — settings_item_selected's default case
+  // no-ops on it.
+  s_settings_items[NUM_SETTINGS_ITEMS - 1] = (SimpleMenuItem){
+    .title    = "Version",
+    .subtitle = APP_VERSION,
+  };
 }
 
 // ── Settings callbacks ────────────────────────────────────────────────────────
@@ -251,13 +289,24 @@ static void prv_build_settings_items(void) {
  * @details Handles all settings rows by index: 0=Language (cycle), 1=Fatima (toggle),
  *          2=Vibration (toggle), 3=Theme (cycle), 4=Font Size (cycle), 5=Auto-advance (cycle),
  *          6=Rosary Mode (toggle, clears rosary state on change),
- *          7=Beads direction (toggle, round only).  Persists settings and recreates the
- *          SimpleMenuLayer in-place so the selection stays on the same row.
+ *          7=Beads direction (toggle, round only), SETTINGS_IDX_TEST_CONNECTION=Test Phone
+ *          Connection (TESTING builds only; pushes the reader window in ping mode; not a
+ *          persisted setting, so returns immediately instead of persist/rebuild).  The last row
+ *          (Version) is read-only and falls through to the default no-op case.  Persists
+ *          settings and recreates the SimpleMenuLayer in-place so the selection stays on the
+ *          same row.
  * @param index Index of the selected settings item.
  * @param ctx   Unused context pointer.
  * @return void
  */
 static void settings_item_selected(int index, void *ctx) {
+#if SETTINGS_HAS_TEST_ROW
+  if (index == SETTINGS_IDX_TEST_CONNECTION) {
+    reader_window_prepare_ping();
+    window_stack_push(reader_window_get(), true);
+    return;
+  }
+#endif
   switch (index) {
     case 0: { // Language: cycle
       int n = lang_list_count();

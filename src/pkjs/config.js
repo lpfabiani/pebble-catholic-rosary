@@ -3,7 +3,14 @@
 // drift out of sync with an actual version bump.
 var pkg = require('../../package.json');
 
-module.exports = [
+// ── Diagnostics flag ──────────────────────────────────────────────────────────
+// JS counterpart of the C-side TESTING macro (src/c/rosary_data.h) — flip them together
+// with the TESTING flag in index.js. When true, appends the "Diagnostics" section below
+// (Universalis connectivity test button, wired up by custom-clay.js — which no-ops
+// gracefully when the section is absent). Off by default.
+var TESTING = false;
+
+var config = [
   {
     "type": "heading",
     "defaultValue": "Catholic Rosary Settings"
@@ -126,3 +133,33 @@ module.exports = [
     "defaultValue": "Save Settings"
   }
 ];
+
+if (TESTING) {
+  // Insert the Diagnostics section just before the trailing submit button.
+  config.splice(config.length - 1, 0, {
+    "type": "section",
+    "items": [
+      {
+        "type": "heading",
+        "defaultValue": "Diagnostics"
+      },
+      {
+        "type": "text",
+        "defaultValue": "If Daily Readings shows \"No response from phone\" on the watch, use this to test whether this phone can reach Universalis at all, independent of the watch/Bluetooth."
+      },
+      {
+        "type": "button",
+        "id": "testConnectionButton",
+        "defaultValue": "Test Daily Readings Connection",
+        "primary": true
+      },
+      {
+        "type": "text",
+        "id": "testConnectionResult",
+        "defaultValue": "(not tested yet)"
+      }
+    ]
+  });
+}
+
+module.exports = config;

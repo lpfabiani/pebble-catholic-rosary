@@ -60,6 +60,18 @@
 #ifndef MESSAGE_KEY_ReadingsText
 #define MESSAGE_KEY_ReadingsText          10013
 #endif
+#if TESTING
+// "PingRequest"/"PingResponse" are also in package.json's messageKeys (appended after
+// SettingFontSize), so they come in via message_keys.auto.h as real `extern uint32_t`
+// symbols (currently 10015/10016) — these fallbacks are dead unless that header is
+// missing, matching the pattern above.
+#ifndef MESSAGE_KEY_PingRequest
+#define MESSAGE_KEY_PingRequest           10015  /* int32: dummy value, diagnostic round-trip */
+#endif
+#ifndef MESSAGE_KEY_PingResponse
+#define MESSAGE_KEY_PingResponse          10016  /* cstring: diagnostic reply text */
+#endif
+#endif /* TESTING */
 
 /** Error codes sent in MESSAGE_KEY_PrayerError. */
 #define PRAYER_ERR_NO_CONNECTION  0
@@ -147,6 +159,31 @@ void app_request_prayer(int32_t prayer_id) {
     APP_LOG(APP_LOG_LEVEL_WARNING, "PrayerRequest outbox busy (%d)", result);
   }
 }
+
+#if TESTING
+/**
+ * @brief Send a PingRequest to the phone — a diagnostic AppMessage round-trip that touches
+ *        no network on the phone side, only pkjs's own AppMessage handling.
+ * @details Used by the Settings menu's "Test Phone Connection" row to isolate "is the
+ *          watch<->phone<->pkjs pipeline alive at all" from "is pkjs's XHR to a real server
+ *          (e.g. Universalis) specifically broken" — if this also times out, the problem is
+ *          upstream of any network call; if it succeeds, the pipeline itself is fine and the
+ *          problem is specific to XHR/fetch behavior inside pkjs.
+ * @return void
+ */
+void app_request_ping(void) {
+  APP_LOG(APP_LOG_LEVEL_INFO, "Sending PingRequest");
+
+  DictionaryIterator *iter;
+  AppMessageResult result = app_message_outbox_begin(&iter);
+  if (result == APP_MSG_OK) {
+    dict_write_int32(iter, MESSAGE_KEY_PingRequest, 1);
+    app_message_outbox_send();
+  } else {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "PingRequest outbox busy (%d)", result);
+  }
+}
+#endif /* TESTING */
 
 // ── Settings persist ──────────────────────────────────────────────────────────
 
@@ -353,6 +390,20 @@ static void prv_inbox_received(DictionaryIterator *iter, void *context) {
       return;
     }
   }
+
+#if TESTING
+  // ── Ping response (diagnostic) ───────────────────────────────────────────────
+
+  {
+    Tuple *t_ping = dict_find(iter, MESSAGE_KEY_PingResponse);
+    if (t_ping) {
+#if !defined(PBL_PLATFORM_APLITE)
+      reader_window_ping_received(t_ping->value->cstring);
+#endif
+      return;
+    }
+  }
+#endif /* TESTING */
 }
 
 /**
@@ -381,16 +432,33 @@ static void prv_outbox_sent(DictionaryIterator *iter, void *context) {
 
 /**
  * @brief Handle a failed outbox message.
- * @details Logs the failure reason at ERROR level.  No retry is attempted here;
- *          window_reader.c has its own READER_RETRY_MS retry mechanism.
- * @param iter    Unused iterator.
+ * @details Logs the failure reason at ERROR level.  For most outbound messages, no further
+ *          action is needed here — window_reader.c has its own READER_RETRY_MS retry
+ *          mechanism for PRAYER/TRACKER/EXTRA fetches, driven by a PrayerError *response*
+ *          from the phone.  ReadingsRequest and PingRequest have no such response-driven
+ *          retry (the phone never even saw a failed send, so it has nothing to respond to),
+ *          and previously gave no feedback at all until the Reader's own timeout elapsed —
+ *          if the failed dictionary was one of those, tell the Reader immediately so it can
+ *          show a specific "couldn't send" error instead of a generic timeout.
+ * @param iter    The dictionary that failed to send.
  * @param reason  The AppMessageResult failure reason code.
  * @param context Unused context pointer.
  * @return void
  */
 static void prv_outbox_failed(DictionaryIterator *iter, AppMessageResult reason, void *context) {
-  (void)iter; (void)context;
+  (void)context;
   APP_LOG(APP_LOG_LEVEL_ERROR, "Outbox FAILED reason=%d", (int)reason);
+#if !defined(PBL_PLATFORM_APLITE)
+#if TESTING
+  if (iter && (dict_find(iter, MESSAGE_KEY_ReadingsRequest) || dict_find(iter, MESSAGE_KEY_PingRequest))) {
+    reader_window_request_send_failed();
+  }
+#else
+  if (iter && dict_find(iter, MESSAGE_KEY_ReadingsRequest)) {
+    reader_window_request_send_failed();
+  }
+#endif
+#endif
 }
 
 // ── App lifecycle ─────────────────────────────────────────────────────────────

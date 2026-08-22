@@ -52,6 +52,9 @@ typedef enum {
   READER_MODE_PRAYER,      /**< Fixed prayer from Prayer Drawer. */
   READER_MODE_EXTRA,       /**< Extra prayer from Prayer Drawer. */
   READER_MODE_READINGS,    /**< Daily readings (no bead ring, neutral theme). */
+#if TESTING
+  READER_MODE_PING,        /**< Diagnostic phone round-trip (no bead ring, no network). */
+#endif
 } ReaderMode;
 
 /** Current content mode. */
@@ -60,6 +63,12 @@ static ReaderMode  s_mode;
 static PrayerType  s_prayer_type;
 /** Zero-based index within extra_prayers (EXTRA mode). */
 static int         s_extra_index;
+#if TESTING
+/** Reply text from the phone's PingResponse (PING mode); empty until received. */
+static char        s_ping_text[64];
+/** True once a PingResponse has been received for the current window instance. */
+static bool        s_ping_received;
+#endif
 
 /** Convenience: true when opened from the tracker (for auto-advance). */
 #define s_from_tracker (s_mode == READER_MODE_TRACKER)
@@ -98,6 +107,13 @@ static WindowBaseLayout s_layout;
 #define READER_MAX_RETRIES   3    /**< Maximum number of prayer fetch retries. */
 #define READER_RETRY_MS    5000   /**< Milliseconds between retry attempts. */
 #define READER_ANIM_MS      200   /**< Milliseconds between animation frames. */
+/** How long to wait for a Daily Readings or Ping response before showing a timeout error.
+ *  Unlike PRAYER/TRACKER/EXTRA modes (retried via app_request_prayer(), a request this
+ *  window itself can resend), a Readings request was already sent by window_menu.c before
+ *  this window was even pushed, and resending it needs the requested date, which this
+ *  window doesn't have — so this is a one-shot timeout, not a retry loop. Ping mode reuses
+ *  the same one-shot timeout for consistency, even though it could technically be resent. */
+#define PHONE_TIMEOUT_MS 20000
 
 extern RosaryState g_state;
 
@@ -106,6 +122,14 @@ extern RosaryState g_state;
  * Defined in main.c.
  */
 extern void app_request_prayer(int32_t prayer_id);
+
+#if TESTING
+/**
+ * @brief Forward declaration: send a diagnostic PingRequest to the phone.
+ * Defined in main.c.
+ */
+extern void app_request_ping(void);
+#endif
 
 // ── Prayer ID helper ──────────────────────────────────────────────────────────
 
@@ -144,6 +168,9 @@ static int32_t prv_current_prayer_id(void) {
 static const char *prv_resolve_text(void) {
   switch (s_mode) {
     case READER_MODE_READINGS: return lang_readings_text();
+#if TESTING
+    case READER_MODE_PING:     return s_ping_received ? s_ping_text : NULL;
+#endif
     case READER_MODE_EXTRA:    return lang_extra_prayer_text(s_extra_index);
     case READER_MODE_TRACKER:
       if (s_prayer_type == PRAYER_ANNOUNCE_MYSTERY) {
@@ -167,6 +194,9 @@ static const char *prv_resolve_text(void) {
 static const char *prv_resolve_title(void) {
   switch (s_mode) {
     case READER_MODE_READINGS: return lang_readings_title();
+#if TESTING
+    case READER_MODE_PING:     return "Connection Test";
+#endif
     case READER_MODE_EXTRA:    return lang_extra_prayer_title(s_extra_index);
     case READER_MODE_TRACKER:
       if (s_prayer_type == PRAYER_ANNOUNCE_MYSTERY) {
@@ -377,15 +407,17 @@ static void prv_stop_loading_anim(void) {
 /**
  * @brief Return the human-readable error message for a given error code.
  * @details Maps PRAYER_ERR_NO_CONNECTION (0) → "Phone not\nconnected",
- *          PRAYER_ERR_TIMEOUT (2) → "No response\nfrom phone", and all others →
- *          "Prayer\nunavailable".
- * @param error_code PRAYER_ERR_* constant.
+ *          PRAYER_ERR_TIMEOUT (2) → "No response\nfrom phone", 3 (watch's own AppMessage
+ *          send failed, see reader_window_readings_send_failed()) → "Couldn't send\nrequest",
+ *          and all others → "Prayer\nunavailable".
+ * @param error_code PRAYER_ERR_* constant (or 3 for a local send failure).
  * @return Pointer to a static error message string.
  */
 static const char *prv_error_message(int error_code) {
   switch (error_code) {
     case 0: return "Phone not\nconnected";
     case 2: return "No response\nfrom phone";
+    case 3: return "Couldn't send\nrequest";
     default: return "Prayer\nunavailable";
   }
 }
@@ -587,15 +619,18 @@ static void prv_build_scroll_layers(Layer *root, const char *text) {
 // ── Theme application ─────────────────────────────────────────────────────────
 /**
  * @brief Apply the current color theme to the reader window text and progress layers.
- * @details Uses the neutral theme palette when in READER_MODE_READINGS; otherwise uses
- *          the standard theme.  Updates the base window background plus the text, progress,
+ * @details Uses the neutral theme palette when in READER_MODE_READINGS or READER_MODE_PING
+ *          (neither has a bead ring tying it to a themed rosary); otherwise uses the
+ *          standard theme.  Updates the base window background plus the text, progress,
  *          and error layer colors.
  * @return void
  */
 static void prv_apply_theme(void) {
-  ThemeColors tc = (s_mode == READER_MODE_READINGS)
-                   ? theme_get_colors_neutral()
-                   : theme_get_colors();
+  bool use_neutral = (s_mode == READER_MODE_READINGS);
+#if TESTING
+  use_neutral = use_neutral || (s_mode == READER_MODE_PING);
+#endif
+  ThemeColors tc = use_neutral ? theme_get_colors_neutral() : theme_get_colors();
   window_base_apply_theme_colors(s_window, tc);
   if (s_text_layer) text_layer_set_text_color(s_text_layer, tc.primary);
   if (s_scroll_progress_layer) layer_mark_dirty(s_scroll_progress_layer);
@@ -737,6 +772,32 @@ static void prv_retry_timer_callback(void *context) {
   app_request_prayer(prv_current_prayer_id());
 }
 
+/**
+ * @brief Readings/Ping timeout callback: show a "no response" error if still LOADING.
+ * @details No-ops if s_state is no longer LOADING (the response already arrived, or the
+ *          window closed).  Otherwise reports either "Phone not connected" (if Bluetooth
+ *          is down — the request almost certainly never reached the phone at all) or the
+ *          generic "No response from phone" (Bluetooth is up, so the request presumably
+ *          reached the phone, but nothing came back within PHONE_TIMEOUT_MS — could be the
+ *          phone's own network, a blocked/failed HTTPS request to Universalis that never got
+ *          far enough to hit fetchDailyReadings()'s own error paths, pkjs not processing the
+ *          AppMessage at all, or the response failing to send back over AppMessage).
+ *          One-shot: unlike prv_retry_timer_callback(), this never re-arms itself.
+ * @param context Unused context pointer.
+ * @return void
+ */
+static void prv_phone_timeout_callback(void *context) {
+  s_retry_timer = NULL;
+  if (s_state != READER_STATE_LOADING) return;
+
+  APP_LOG(APP_LOG_LEVEL_WARNING, "reader: phone request timed out after %d ms",
+          PHONE_TIMEOUT_MS);
+  prv_stop_loading_anim();
+  Layer *root = window_get_root_layer(s_window);
+  prv_show_error(root, bluetooth_connection_service_peek() ? 2 /* PRAYER_ERR_TIMEOUT */
+                                                             : 0 /* PRAYER_ERR_NO_CONNECTION */);
+}
+
 // ── Window handlers ───────────────────────────────────────────────────────────
 /**
  * @brief Window load handler: resolve prayer content and enter appropriate state.
@@ -786,7 +847,22 @@ static void window_load(Window *window) {
     /* Start loading: animate and request */
     s_state = READER_STATE_LOADING;
     prv_start_loading_anim(root);
-    app_request_prayer(prv_current_prayer_id());
+    if (s_mode == READER_MODE_READINGS) {
+      // The ReadingsRequest was already sent by window_menu.c before this window was even
+      // pushed (it needs the requested date, which isn't available here) — sending a
+      // PrayerRequest here as well would be wrong: the phone doesn't have any fixed prayer
+      // mapped to a "readings" id, and a resulting PrayerError would incorrectly land on
+      // reader_window_prayer_failed() and pre-empt the real readings response. Just start a
+      // one-shot timeout instead.
+      s_retry_timer = app_timer_register(PHONE_TIMEOUT_MS, prv_phone_timeout_callback, NULL);
+#if TESTING
+    } else if (s_mode == READER_MODE_PING) {
+      app_request_ping();
+      s_retry_timer = app_timer_register(PHONE_TIMEOUT_MS, prv_phone_timeout_callback, NULL);
+#endif
+    } else {
+      app_request_prayer(prv_current_prayer_id());
+    }
   }
 
   window_set_click_config_provider(window, reader_click_config);
@@ -911,6 +987,20 @@ void reader_window_prepare_readings(void) {
   s_mode = READER_MODE_READINGS;
 }
 
+#if TESTING
+/**
+ * @brief Set up the reader to run a diagnostic ping round-trip to the phone.
+ * @details Sets mode to READER_MODE_PING and clears any previous reply text.
+ *          Must be called before pushing the window.
+ * @return void
+ */
+void reader_window_prepare_ping(void) {
+  s_mode          = READER_MODE_PING;
+  s_ping_received = false;
+  s_ping_text[0]  = '\0';
+}
+#endif /* TESTING */
+
 /**
  * @brief Called by main.c when MESSAGE_KEY_PrayerResponse arrives.
  *
@@ -970,6 +1060,69 @@ void reader_window_prayer_failed(int error_code) {
     prv_show_error(root, error_code);
     prv_apply_theme();
   }
+}
+
+#if TESTING
+/**
+ * @brief Called by main.c when MESSAGE_KEY_PingResponse arrives.
+ * @details No-ops unless the reader is visible, LOADING, and in READER_MODE_PING. Mirrors
+ *          reader_window_prayer_received(): cancels the pending timeout timer, stores the
+ *          reply text, and transitions to READY.
+ * @param text The reply text sent by pkjs.
+ * @return void
+ */
+void reader_window_ping_received(const char *text) {
+  if (!s_window || !window_is_loaded(s_window)) return;
+  if (s_state != READER_STATE_LOADING || s_mode != READER_MODE_PING) return;
+
+  strncpy(s_ping_text, text ? text : "", sizeof(s_ping_text) - 1);
+  s_ping_text[sizeof(s_ping_text) - 1] = '\0';
+  s_ping_received = true;
+
+  prv_stop_loading_anim();
+  if (s_retry_timer) {
+    app_timer_cancel(s_retry_timer);
+    s_retry_timer = NULL;
+  }
+
+  s_state = READER_STATE_READY;
+  Layer *root = window_get_root_layer(s_window);
+  prv_build_scroll_layers(root, s_ping_text);
+  prv_apply_theme();
+}
+#endif /* TESTING */
+
+/**
+ * @brief Called by main.c when the watch's own AppMessage send of a ReadingsRequest (or,
+ *        in TESTING builds, a PingRequest) fails.
+ * @details No-ops unless the reader is visible, LOADING, and in READER_MODE_READINGS (or
+ *          READER_MODE_PING) — this is specifically about the watch's own outbound send
+ *          failing before it ever reaches the phone (app_message_outbox_failed), not a
+ *          PrayerError *response* from the phone (that's reader_window_prayer_failed()).
+ *          Cancels the pending PHONE_TIMEOUT_MS timer (no need to wait it out — we already
+ *          know this failed) and shows the error immediately.  Never retries: a failed send
+ *          here means nothing reached the phone, so there is nothing for the phone to have
+ *          acted on.
+ * @return void
+ */
+void reader_window_request_send_failed(void) {
+  if (!s_window || !window_is_loaded(s_window)) return;
+  if (s_state != READER_STATE_LOADING) return;
+  bool relevant_mode = (s_mode == READER_MODE_READINGS);
+#if TESTING
+  relevant_mode = relevant_mode || (s_mode == READER_MODE_PING);
+#endif
+  if (!relevant_mode) return;
+
+  APP_LOG(APP_LOG_LEVEL_ERROR, "reader: request failed to send to phone");
+  if (s_retry_timer) {
+    app_timer_cancel(s_retry_timer);
+    s_retry_timer = NULL;
+  }
+  prv_stop_loading_anim();
+  Layer *root = window_get_root_layer(s_window);
+  prv_show_error(root, 3 /* local AppMessage send failure */);
+  prv_apply_theme();
 }
 
 #endif /* !PBL_PLATFORM_APLITE */

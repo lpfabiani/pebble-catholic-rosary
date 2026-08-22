@@ -1,6 +1,16 @@
 #pragma once
 #include <pebble.h>
 
+// ── Diagnostics build flag ───────────────────────────────────────────────────
+// Set to 1 to compile in the diagnostic tooling used while debugging watch<->phone
+// communication (Settings → "Test Phone Connection" ping round-trip, plus its pkjs
+// counterpart — see TESTING in src/pkjs/index.js and src/pkjs/config.js, which must be
+// flipped together with this). Off by default: the underlying Daily Readings bug is fixed,
+// so normal builds ship without the diagnostic UI.
+#ifndef TESTING
+#define TESTING 0
+#endif
+
 // ── Enums ────────────────────────────────────────────────────────────────────
 
 typedef enum {
