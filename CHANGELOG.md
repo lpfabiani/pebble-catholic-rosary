@@ -2,6 +2,53 @@
 
 All notable changes to Catholic Rosary will be documented in this file.
 
+## [1.2.0] - 2026-08-23
+
+### Added
+
+- **Working multi-language prayers** — the bundled language packs (English American,
+  English Traditional, Latin) are now actually used: selecting a language from the new
+  watch submenu (Settings → Appearance → Language) or the phone's Prayer Language select
+  (previously cosmetic — nothing ever read it) persists the choice on the watch. Prayer
+  texts, titles, and mystery introductions in non-English languages are fetched from the
+  phone on demand through a new PrayerRequest/PrayerTitle/PrayerResponse protocol, with
+  the Reader's existing loading/retry UI covering the wait; English remains compiled in
+  and fully offline. Menus, tracker labels, and mystery names stay English for now.
+- **Vibration levels** — the on/off toggle became Off / Low / High. High keeps the
+  original pulses; Low plays much subtler taps (~40 ms per bead). Cycling the setting on
+  the watch plays the small-bead pulse at the new level as a preview. Existing saved
+  settings migrate automatically (on → High).
+- **Dark Praying** — new Praying setting: in Traditional mode, keeps the screen unlit
+  while advancing beads in the Tracker, for praying in the dark. Reverts automatically on
+  leaving the Tracker, changing mode, or exiting the app. Gated behind a
+  FEATURE_DARK_PRAYING compile/config flag so it can be removed cleanly if firmware
+  testing shows the backlight can't be suppressed.
+
+### Changed
+
+- **Daily Readings restructured** — opening Daily Readings now shows a menu for the day
+  directly: the header is the liturgical day/saint title from Universalis (drawn with a
+  custom multi-line header so long feast names wrap instead of clipping), one row per
+  available reading — 1st Reading, Psalm, 2nd Reading, Gospel Acclamation, Gospel, with
+  unavailable ones hidden — and a "Choose Day" row opening the 7-day picker (today by
+  default). Each day is fetched from Universalis once and cached on the phone; selecting
+  a reading transfers just that section. Readings now lead with their scripture
+  reference, and psalm/acclamation responses are marked with an "R: " prefix.
+- **Settings reorganized on both sides** — the phone config groups settings into
+  Appearance (Prayer Language, Color Theme, Text Size) and Praying (Auto-advance, Fatima
+  Prayer, Vibration, Rosary Mode — new on the phone — and Dark Praying). The watch
+  Settings screen became a two-level menu: Appearance / Praying / About categories, each
+  opening its own submenu; About shows the version at a glance.
+- **Daily Readings removed on Aplite** — it never could display content there (no Reader
+  window); the menu entry is gone instead of silently doing nothing.
+
+### Fixed
+
+- Message-key protocol cleanup: the dormant meta/prayer download path's hand-defined key
+  numbers collided with real keys (including a vestigial SettingRosaryMode=10015 clashing
+  with PingRequest); all keys are now properly declared in package.json and the dead
+  metadata path was removed.
+
 ## [1.1.6] - 2026-08-22
 
 ### Fixed

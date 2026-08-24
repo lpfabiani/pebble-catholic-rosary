@@ -502,6 +502,58 @@ static void prv_show_jump_menu(void) {
   window_stack_push(s_jump_window, true);
 }
 
+#if FEATURE_DARK_PRAYING
+// ── Dark Praying (backlight suppression) ──────────────────────────────────────
+// Fully isolated feature block (see FEATURE_DARK_PRAYING in rosary_data.h): when the
+// "Dark Praying" setting is on AND the rosary mode is Traditional AND this tracker
+// window is on top of the stack, ask the firmware to keep the backlight off so button
+// presses while advancing beads don't light up the screen (e.g. praying in a dark
+// room).  Everything reverts on window disappear / mode change / setting change, and
+// the firmware clears any app light override on app exit anyway.
+//
+// NOTE: this relies on light_enable(false) overriding the firmware's automatic
+// backlight-on-button behavior.  SDK documentation is ambiguous about that semantic on
+// real hardware; if testing shows the screen still lights up, flip the feature flag off.
+
+/** True while we are holding the backlight suppressed. */
+static bool s_backlight_suppressed = false;
+
+/**
+ * @brief Hand backlight control back to the firmware.
+ * @details No-op unless currently suppressed.  Uses light_enable_interaction() (a normal
+ *          momentary light) as the release signal so the firmware's automatic scheduling
+ *          takes over again.
+ * @return void
+ */
+static void prv_dark_praying_release(void) {
+  if (!s_backlight_suppressed) return;
+  s_backlight_suppressed = false;
+  light_enable_interaction();
+}
+
+/**
+ * @brief Apply or release backlight suppression based on the current conditions.
+ * @details Suppresses only when the Dark Praying setting is enabled, the rosary mode is
+ *          Traditional, and the tracker window is topmost.  light_enable(false) is
+ *          re-asserted on every call while active (cheap, and self-healing if anything
+ *          else touched the light in between).  Called from the window appear handler,
+ *          the button click handlers, and tracker_window_refresh() (which runs after any
+ *          settings change).
+ * @return void
+ */
+static void prv_dark_praying_update(void) {
+  bool want = g_settings.dark_praying &&
+              g_settings.rosary_mode == ROSARY_MODE_TRADITIONAL &&
+              window_stack_get_top_window() == s_window;
+  if (want) {
+    light_enable(false);
+    s_backlight_suppressed = true;
+  } else {
+    prv_dark_praying_release();
+  }
+}
+#endif /* FEATURE_DARK_PRAYING */
+
 // ── Button handlers ───────────────────────────────────────────────────────────
 /**
  * @brief Return true if the step at seq_index should be skipped in the tracker.
@@ -608,7 +660,46 @@ static void retreat_seq_index(void) {
  * @param ctx        Unused context pointer.
  * @return void
  */
+/**
+ * @brief Fire the bead-advance vibration at the configured intensity.
+ * @details VIB_HIGH keeps the original firmware pulses (double/short); VIB_LOW plays
+ *          much shorter custom patterns for a subtle tap; VIB_OFF is silent.
+ * @param strong true for the decade/big-bead emphasis pattern, false for a normal bead.
+ * @return void
+ */
+static void prv_vibrate_bead(bool strong) {
+  switch (g_settings.vibration_level) {
+    case VIB_HIGH:
+      if (strong) vibes_double_pulse(); else vibes_short_pulse();
+      break;
+    case VIB_LOW: {
+      static const uint32_t low_bead[]   = { 40 };
+      static const uint32_t low_strong[] = { 60, 120, 60 };
+      VibePattern pattern = {
+        .durations    = strong ? low_strong : low_bead,
+        .num_segments = strong ? ARRAY_LENGTH(low_strong) : ARRAY_LENGTH(low_bead),
+      };
+      vibes_enqueue_custom_pattern(pattern);
+      break;
+    }
+    default:
+      break;  /* VIB_OFF */
+  }
+}
+
+/**
+ * @brief Public wrapper: play the small-bead vibration at the configured level.
+ * @details Settings-menu preview hook — see window_tracker.h.
+ * @return void
+ */
+void tracker_vibrate_bead_preview(void) {
+  prv_vibrate_bead(false);
+}
+
 static void down_click(ClickRecognizerRef recognizer, void *ctx) {
+#if FEATURE_DARK_PRAYING
+  prv_dark_praying_update();
+#endif
   if (g_state.seq_index >= rosary_seq_len() - 1) {
     prv_show_complete();
     return;
@@ -617,15 +708,15 @@ static void down_click(ClickRecognizerRef recognizer, void *ctx) {
   prv_refresh_layers();
   save_rosary_state();
 
-  if (g_settings.vibration_enabled) {
+  {
     RosaryStep step;
     rosary_get_step(g_state.seq_index, &step);
     bool is_last_hm = (step.prayer_type == PRAYER_HAIL_MARY &&
                        step.hail_mary_count == step.hail_mary_total);
     if (step.bead_type == BEAD_BIG || step.bead_type == BEAD_CROSS || is_last_hm) {
-      vibes_double_pulse();
+      prv_vibrate_bead(true);
     } else if (step.bead_type == BEAD_SMALL) {
-      vibes_short_pulse();
+      prv_vibrate_bead(false);
     }
     // BEAD_NONE steps: no new bead reached — silent
   }
@@ -639,6 +730,9 @@ static void down_click(ClickRecognizerRef recognizer, void *ctx) {
  * @return void
  */
 static void up_click(ClickRecognizerRef recognizer, void *ctx) {
+#if FEATURE_DARK_PRAYING
+  prv_dark_praying_update();
+#endif
   retreat_seq_index();
   prv_refresh_layers();
   save_rosary_state();
@@ -890,7 +984,24 @@ static void window_appear(Window *window) {
   prv_init_step_lut();  // rebuild when mode may have changed
   prv_apply_theme();
   prv_refresh_layers();
+#if FEATURE_DARK_PRAYING
+  prv_dark_praying_update();
+#endif
 }
+
+#if FEATURE_DARK_PRAYING
+/**
+ * @brief Window disappear handler: release any backlight suppression.
+ * @details The Dark Praying suppression only applies while the tracker is the visible
+ *          window; leaving it (Reader push, back to menu, app exit) restores normal
+ *          backlight behavior.
+ * @param window The tracker window disappearing.
+ * @return void
+ */
+static void window_disappear(Window *window) {
+  prv_dark_praying_release();
+}
+#endif
 
 /**
  * @brief Window unload handler: destroy all text layers created at load time.
@@ -918,9 +1029,12 @@ void tracker_window_create(void) {
   prv_init_step_lut();
   s_window = window_create();
   window_set_window_handlers(s_window, (WindowHandlers){
-    .load   = window_load,
-    .appear = window_appear,
-    .unload = window_unload,
+    .load      = window_load,
+    .appear    = window_appear,
+#if FEATURE_DARK_PRAYING
+    .disappear = window_disappear,
+#endif
+    .unload    = window_unload,
   });
 }
 
@@ -956,6 +1070,11 @@ Window *tracker_window_get(void) {
 void tracker_window_refresh(void) {
   if (s_window && window_is_loaded(s_window)) {
     prv_refresh_layers();
+#if FEATURE_DARK_PRAYING
+    // Settings (dark praying / rosary mode) may have just changed via phone or the
+    // Settings menu — re-evaluate suppression (no-ops unless the tracker is topmost).
+    prv_dark_praying_update();
+#endif
   }
 }
 

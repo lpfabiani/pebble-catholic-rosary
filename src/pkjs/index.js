@@ -413,6 +413,92 @@ var KEY_READINGS_REQUEST = 10011;
 var KEY_READINGS_TITLE   = 10012;
 var KEY_READINGS_TEXT    = 10013;
 var KEY_PING_REQUEST     = 10015;
+var KEY_READINGS_SECTION = 10019;
+var KEY_PRAYER_REQUEST   = 10022;
+var KEY_PRAYER_LANG      = 10023;
+
+// ── Prayer serving (language packs) ──────────────────────────────────────────
+/** Raw parsed pack JSON per language code (loadPack() returns a serialised blob for the
+ *  legacy chunk-transfer protocol — the prayer server needs the structured JSON). */
+var packJsonCache = {};
+
+/** Return the raw pack JSON for a language code, or null if unknown/unloadable. */
+function loadPackJson(langCode) {
+  if (packJsonCache[langCode]) return packJsonCache[langCode];
+  if (!manifest) loadManifest();
+
+  var langEntry = null;
+  ((manifest && manifest.languages) || []).forEach(function(l) {
+    if (l.code === langCode) langEntry = l;
+  });
+  if (!langEntry) {
+    console.error('loadPackJson: unknown language code ' + langCode);
+    return null;
+  }
+  try {
+    packJsonCache[langCode] = require('./langs/' + langEntry.file);
+  } catch(e) {
+    console.error('loadPackJson: failed to load ' + langEntry.file + ': ' + e);
+    return null;
+  }
+  return packJsonCache[langCode];
+}
+
+// Prayer ID scheme (must match lang_prayer_id_* in src/c/lang_pack.c):
+//   0..10   fixed prayers, in PrayerType enum order
+//   100+f*10+m   mystery intro for family f (0-3), mystery m (0-4)
+//   200+i   extra prayer i
+// Fixed-prayer JSON keys in PrayerType enum order; announce_mystery (index 3) has no
+// prayer text of its own (the watch requests the mystery intro id instead) → null.
+var PRAYER_TYPE_KEYS = [
+  'sign_of_cross', 'opening_invocation', 'glory_be', null /* announce_mystery */,
+  'our_father', 'hail_mary', 'fatima', 'hail_holy_queen', 'closing_dialogue',
+  'litany_of_loreto', 'apostles_creed',
+];
+var MYSTERY_FAMILY_KEYS = ['joyful', 'sorrowful', 'glorious', 'luminous'];
+
+/**
+ * Serve one prayer (title + text) from the bundled language packs.
+ * Replies with PrayerTitle + PrayerResponse (echoing PrayerRequest so the watch can
+ * match the reply to its pending id), or PrayerError code 1 when the id/language has
+ * no text.
+ */
+function handlePrayerRequest(prayerId, langCode) {
+  var title = null;
+  var text  = null;
+
+  var pack = loadPackJson(langCode);
+  if (pack) {
+    if (prayerId >= 0 && prayerId < PRAYER_TYPE_KEYS.length) {
+      var key = PRAYER_TYPE_KEYS[prayerId];
+      var prayer = key && pack.prayers ? pack.prayers[key] : null;
+      if (prayer) { title = prayer.title; text = prayer.text; }
+    } else if (prayerId >= 100 && prayerId < 200) {
+      var fam = Math.floor((prayerId - 100) / 10);
+      var mys = (prayerId - 100) % 10;
+      var famKey = MYSTERY_FAMILY_KEYS[fam];
+      var entry = famKey && pack.mysteries && pack.mysteries[famKey] &&
+                  pack.mysteries[famKey].mysteries ? pack.mysteries[famKey].mysteries[mys] : null;
+      if (entry) { title = entry.name; text = entry.intro; }
+    } else if (prayerId >= 200 && prayerId < 300) {
+      var extra = pack.extra_prayers ? pack.extra_prayers[prayerId - 200] : null;
+      if (extra) { title = extra.title; text = extra.text; }
+    }
+  } else {
+    console.error('handlePrayerRequest: no pack for ' + langCode);
+  }
+
+  if (text) {
+    Pebble.sendAppMessage(
+      { 'PrayerRequest': prayerId, 'PrayerTitle': title || '', 'PrayerResponse': text },
+      function() { console.log('PrayerResponse sent OK (id=' + prayerId + ')'); },
+      function(e) { console.error('PrayerResponse send failed: ' + JSON.stringify(e)); }
+    );
+  } else {
+    console.error('handlePrayerRequest: no text for id=' + prayerId + ' lang=' + langCode);
+    Pebble.sendAppMessage({ 'PrayerRequest': prayerId, 'PrayerError': 1 });
+  }
+}
 
 // ── Daily Readings (Universalis) ──────────────────────────────────────────────
 // Fetches Mass readings from universalis.com for a YYYYMMDD date string.
@@ -493,86 +579,62 @@ function fetchViaJsonp(url, timeoutMs, onSuccess, onError) {
   (document.head || document.documentElement).appendChild(script);
 }
 
-function fetchDailyReadings(dateStr) {
+// Parsed Universalis JSON per YYYYMMDD date — the watch's new menu flow asks once for
+// the day's index (title + availability) and then once per reading the user opens, so
+// each day is fetched from the network exactly once.
+var readingsCache = {};
+
+// Reading sections in protocol + liturgical order. The array index IS the protocol
+// section id sent in ReadingsSection, and bit (1 << index) is set in ReadingsAvail —
+// must match READINGS_SECTION_COUNT / s_reading_section_labels in src/c/window_menu.c.
+// `response` marks sections whose <i> tags denote the congregation's response
+// (psalm response / Alleluia), rendered as an "R: " prefix like Catholic-Daily does.
+var READINGS_SECTIONS = [
+  { field: 'Mass_R1', label: '1st Reading',  response: false },
+  { field: 'Mass_Ps', label: 'Psalm',        response: true  },
+  { field: 'Mass_R2', label: '2nd Reading',  response: false },
+  { field: 'Mass_GA', label: 'Gospel Accl.', response: true  },
+  { field: 'Mass_G',  label: 'Gospel',       response: false },
+];
+
+/**
+ * Fetch and parse the Universalis JSONP payload for a date, with caching.
+ * onSuccess(json) gets the parsed object; onFail(shortTitle, longText) gets a
+ * watch-displayable error pair. Network strategy is unchanged from v1.1.6: XHR driven
+ * by onreadystatechange with a manual timeout, falling back to CORS-exempt JSONP
+ * script injection when the XHR is blocked (see fetchViaJsonp above).
+ */
+function fetchUniversalis(dateStr, onSuccess, onFail) {
+  if (readingsCache[dateStr]) {
+    onSuccess(readingsCache[dateStr]);
+    return;
+  }
+
   var url = 'https://universalis.com/Europe.England.Westminster/' + dateStr + '/jsonpmass.js';
   console.log('Fetching readings from: ' + url);
 
-  // Shared success path: takes the parsed Universalis object regardless of whether it
-  // arrived via XHR or the JSONP fallback.
-  function processReadings(json) {
-    try {
-      // Combine readings: First/Second Reading (Mass_R1/Mass_R2), Psalm (Mass_Ps),
-      // Gospel (Mass_G). Each is a single {heading?, source, text} object, not an array.
-      var parts = [];
-      function addSection(section, fallbackLabel) {
-        if (!section) return;
-        var label = section.heading ? decodeHtmlEntities(stripHtml(section.heading)) : fallbackLabel;
-        if (label) parts.push('[' + label + ']');
-        if (section.text) parts.push(decodeHtmlEntities(stripHtml(section.text)));
-      }
-      addSection(json.Mass_R1, 'Reading');
-      addSection(json.Mass_R2, 'Reading');
-      addSection(json.Mass_Ps, 'Psalm');
-      addSection(json.Mass_G,  'Gospel');
-
-      // Build title from date string (YYYYMMDD → MM/DD/YYYY)
-      var y = dateStr.substring(0, 4);
-      var m = dateStr.substring(4, 6);
-      var d = dateStr.substring(6, 8);
-      var title = m + '/' + d + '/' + y;
-      if (json.day) title = decodeHtmlEntities(stripHtml(json.day)) || title;
-
-      var text = parts.join('\n\n');
-
-      // Trim to fit watch message limit (~512B per value recommended)
-      if (title.length > 60)  title = title.substring(0, 57) + '...';
-      if (text.length  > 1800) text  = text.substring(0, 1797) + '...';
-
-      console.log('Readings ready: title=' + title + ' text_len=' + text.length);
-      Pebble.sendAppMessage(
-        { 'ReadingsTitle': title, 'ReadingsText': text },
-        function() { console.log('Readings sent OK'); },
-        function(e) { console.error('Readings send failed: ' + JSON.stringify(e)); }
-      );
-    } catch(e) {
-      console.error('Readings parse error: ' + e);
-      Pebble.sendAppMessage({
-        'ReadingsTitle': 'Parse Error',
-        'ReadingsText':  '' + e + '\n\nURL: ' + url
-      });
-    }
-  }
-
-  function handleHttpError(status) {
-    console.error('Readings fetch failed: ' + status);
-    Pebble.sendAppMessage({
-      'ReadingsTitle': 'HTTP Error ' + status,
-      'ReadingsText':  'Server returned status ' + status + ' for:\n' + url
-    });
+  function succeed(json) {
+    readingsCache[dateStr] = json;
+    onSuccess(json);
   }
 
   // The XHR either got no response or was blocked (a CORS block also lands here with
   // status=0). If a DOM is available, retry via JSONP script injection, which is exempt
-  // from CORS; only report failure to the watch when that path fails too (or no DOM).
+  // from CORS; only report failure when that path fails too (or no DOM exists).
   function handleXhrFailure(why) {
     if (typeof document !== 'undefined' && typeof window !== 'undefined') {
       console.log('Readings XHR failed (' + why + '), falling back to JSONP script injection');
-      fetchViaJsonp(url, READINGS_XHR_TIMEOUT_MS, processReadings, function(reason) {
+      fetchViaJsonp(url, READINGS_XHR_TIMEOUT_MS, succeed, function(reason) {
         console.error('Readings JSONP fallback failed: ' + reason);
-        Pebble.sendAppMessage({
-          'ReadingsTitle': 'Network Error',
-          'ReadingsText':  'Could not reach universalis.com (XHR: ' + why + '; JSONP: ' +
-                            reason + '). Check the phone\'s internet connection ' +
-                            '(WiFi/cellular data).'
-        });
+        onFail('Network Error',
+               'Could not reach universalis.com (XHR: ' + why + '; JSONP: ' + reason +
+               '). Check the phone\'s internet connection (WiFi/cellular data).');
       });
     } else {
       console.error('Readings fetch failed (' + why + '), no DOM for JSONP fallback');
-      Pebble.sendAppMessage({
-        'ReadingsTitle': 'Network Error',
-        'ReadingsText':  'Could not reach universalis.com (' + why + '). This can mean no ' +
-                          'internet connection on the phone, or the request was blocked.'
-      });
+      onFail('Network Error',
+             'Could not reach universalis.com (' + why + '). This can mean no internet ' +
+             'connection on the phone, or the request was blocked.');
     }
   }
 
@@ -610,25 +672,106 @@ function fetchDailyReadings(dateStr) {
         var raw = xhr.responseText;
         var start = raw.indexOf('{');
         var end   = raw.lastIndexOf('}');
-        var json = null;
         try {
           if (start < 0 || end < 0) throw new Error('No JSON found');
-          json = JSON.parse(raw.substring(start, end + 1));
+          succeed(JSON.parse(raw.substring(start, end + 1)));
         } catch(e) {
           console.error('Readings parse error: ' + e);
-          Pebble.sendAppMessage({
-            'ReadingsTitle': 'Parse Error',
-            'ReadingsText':  '' + e + '\n\nURL: ' + url
-          });
+          onFail('Parse Error', '' + e + '\n\nURL: ' + url);
         }
-        if (json) processReadings(json);
       } else {
-        handleHttpError(xhr.status);
+        console.error('Readings fetch failed: HTTP ' + xhr.status);
+        onFail('HTTP Error ' + xhr.status,
+               'Server returned status ' + xhr.status + ' for:\n' + url);
       }
     });
   };
   xhr.onerror = function() { finish(handleXhrFailure, 'connection error'); };
   xhr.send();
+}
+
+/** The day/saint header line from a parsed Universalis object (capped for the watch). */
+function readingsDayTitle(json, dateStr) {
+  var title = dateStr.substring(4, 6) + '/' + dateStr.substring(6, 8) + '/' +
+              dateStr.substring(0, 4);
+  if (json.day) title = decodeHtmlEntities(stripHtml(json.day)) || title;
+  if (title.length > 60) title = title.substring(0, 57) + '...';
+  return title;
+}
+
+/** Availability bitmask: bit (1 << i) set when READINGS_SECTIONS[i] has text. */
+function readingsAvailMask(json) {
+  var mask = 0;
+  for (var i = 0; i < READINGS_SECTIONS.length; i++) {
+    var sec = json[READINGS_SECTIONS[i].field];
+    if (sec && sec.text) mask |= (1 << i);
+  }
+  return mask;
+}
+
+/**
+ * Handle a Daily Readings index request: reply with the day/saint title and the
+ * availability bitmask for the date's readings.
+ */
+function handleReadingsIndexRequest(dateStr) {
+  fetchUniversalis(dateStr, function(json) {
+    var payload = {
+      'ReadingsDay':   readingsDayTitle(json, dateStr),
+      'ReadingsAvail': readingsAvailMask(json),
+    };
+    console.log('Readings index ready: ' + JSON.stringify(payload));
+    Pebble.sendAppMessage(payload,
+      function() { console.log('Readings index sent OK'); },
+      function(e) { console.error('Readings index send failed: ' + JSON.stringify(e)); }
+    );
+  }, function(shortTitle, longText) {
+    // The menu shows the short title as its header; details go to the log only.
+    console.error('Readings index failed: ' + longText);
+    Pebble.sendAppMessage({ 'ReadingsDay': shortTitle, 'ReadingsAvail': 0 });
+  });
+}
+
+/**
+ * Handle a request for one reading section: reply with ReadingsTitle (the section
+ * label) and ReadingsText (scripture reference + processed text). In response-marked
+ * sections (Psalm, Gospel Acclamation) Universalis wraps the congregation's response
+ * in <i>...</i>; an "R: " prefix keeps that structure once tags are stripped.
+ */
+function handleReadingsSectionRequest(dateStr, sectionId) {
+  var secDef = READINGS_SECTIONS[sectionId];
+  if (!secDef) {
+    Pebble.sendAppMessage({ 'ReadingsTitle': 'Error',
+                            'ReadingsText': 'Unknown reading section ' + sectionId });
+    return;
+  }
+
+  fetchUniversalis(dateStr, function(json) {
+    var sec = json[secDef.field];
+    if (!sec || !sec.text) {
+      Pebble.sendAppMessage({ 'ReadingsTitle': secDef.label,
+                              'ReadingsText': 'This reading is not available for the selected day.' });
+      return;
+    }
+
+    var raw = sec.text;
+    if (secDef.response) raw = raw.replace(/<i>/gi, 'R: ');
+
+    var parts = [];
+    if (sec.source)  parts.push(decodeHtmlEntities(stripHtml(sec.source)));
+    if (sec.heading) parts.push(decodeHtmlEntities(stripHtml(sec.heading)));
+    parts.push(decodeHtmlEntities(stripHtml(raw)));
+    var text = parts.join('\n\n');
+    if (text.length > 1800) text = text.substring(0, 1797) + '...';
+
+    console.log('Reading section ' + sectionId + ' (' + secDef.label + ') text_len=' + text.length);
+    Pebble.sendAppMessage(
+      { 'ReadingsTitle': secDef.label, 'ReadingsText': text },
+      function() { console.log('Reading section sent OK'); },
+      function(e) { console.error('Reading section send failed: ' + JSON.stringify(e)); }
+    );
+  }, function(shortTitle, longText) {
+    Pebble.sendAppMessage({ 'ReadingsTitle': shortTitle, 'ReadingsText': longText });
+  });
 }
 
 // ── AppMessage receive ────────────────────────────────────────────────────────
@@ -662,16 +805,34 @@ Pebble.addEventListener('appmessage', function(e) {
     return;
   }
 
-  // ReadingsRequest: watch wants daily readings for a YYYYMMDD date
+  // ReadingsRequest: without ReadingsSection it's an index request (day title +
+  // availability bitmask for the new readings menu); with it, a single-section fetch.
   var readingsVal = payloadValue(payload, 'ReadingsRequest', KEY_READINGS_REQUEST);
   if (readingsVal !== undefined) {
     var dateStr = String(readingsVal);
+    var sectionVal = payloadValue(payload, 'ReadingsSection', KEY_READINGS_SECTION);
     if (dateStr.length === 8) {
-      console.log('ReadingsRequest for date: ' + dateStr);
-      setTimeout(function() { fetchDailyReadings(dateStr); }, 100);
+      if (sectionVal !== undefined) {
+        console.log('ReadingsRequest for date ' + dateStr + ' section ' + sectionVal);
+        setTimeout(function() { handleReadingsSectionRequest(dateStr, Number(sectionVal)); }, 100);
+      } else {
+        console.log('Readings index request for date: ' + dateStr);
+        setTimeout(function() { handleReadingsIndexRequest(dateStr); }, 100);
+      }
     } else {
       console.error('ReadingsRequest with unexpected date value: ' + dateStr);
     }
+    return;
+  }
+
+  // PrayerRequest: watch wants one prayer's title+text in a given language (only sent
+  // for non-English languages — English is compiled into the watch app).
+  var prayerIdVal = payloadValue(payload, 'PrayerRequest', KEY_PRAYER_REQUEST);
+  if (prayerIdVal !== undefined) {
+    var prayerId  = Number(prayerIdVal);
+    var prayerLang = payloadValue(payload, 'PrayerLang', KEY_PRAYER_LANG) || 'en-us';
+    console.log('PrayerRequest id=' + prayerId + ' lang=' + prayerLang);
+    setTimeout(function() { handlePrayerRequest(prayerId, String(prayerLang)); }, 100);
     return;
   }
 

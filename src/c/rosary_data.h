@@ -11,6 +11,17 @@
 #define TESTING 0
 #endif
 
+// ── Dark Praying feature flag ────────────────────────────────────────────────
+// Gates the "Dark Praying" setting (suppress the backlight while advancing beads in the
+// Tracker in Traditional mode).  Isolated behind a flag because it relies on
+// light_enable(false) overriding the firmware's backlight-on-button behavior, which is
+// not guaranteed on all firmware — flip to 0 (together with FEATURE_DARK_PRAYING in
+// src/pkjs/config.js) to remove the setting everywhere if hardware testing shows it
+// doesn't work.
+#ifndef FEATURE_DARK_PRAYING
+#define FEATURE_DARK_PRAYING 1
+#endif
+
 // ── Enums ────────────────────────────────────────────────────────────────────
 
 typedef enum {
@@ -139,6 +150,15 @@ typedef enum {
   BEAD_DIR_COUNT
 } BeadDirection;
 
+// ── Vibration Level ──────────────────────────────────────────────────────────
+
+typedef enum {
+  VIB_OFF = 0,   // no vibration
+  VIB_LOW,       // subtle short taps
+  VIB_HIGH,      // default; the original short/double pulses
+  VIB_LEVEL_COUNT
+} VibrationLevel;
+
 // ── Prayer Text Font Size (Reader window) ────────────────────────────────────
 
 typedef enum {
@@ -155,11 +175,19 @@ typedef struct {
   ColorTheme      theme;
   RosaryMode      rosary_mode;
   bool            fatima_included;
-  bool            vibration_enabled;
+  bool            vibration_enabled; // legacy on/off; superseded by vibration_level but
+                                     // kept in place so old persisted blobs still map,
+                                     // and kept in sync for downgrade safety
   BeadDirection   bead_direction;   // round platforms only; ignored on rect
-  PrayerFontSize  font_size;        // appended last: keeps old persisted settings blobs
-                                     // backward-compatible (persist_read_data leaves it at
-                                     // its g_settings initializer default when absent)
+  PrayerFontSize  font_size;        // fields from here on are appended in release order:
+                                     // old persisted blobs are shorter, and
+                                     // persist_read_data leaves missing tail fields at
+                                     // their g_settings initializer defaults
+  VibrationLevel  vibration_level;  // v1.2.0+: Off / Low / High
+#if FEATURE_DARK_PRAYING
+  bool            dark_praying;     // v1.2.0+: keep backlight off in Tracker
+                                     // (Traditional mode only)
+#endif
 } AppSettings;
 
 // ── Persistent Storage Keys ──────────────────────────────────────────────────

@@ -289,14 +289,106 @@ int32_t lang_prayer_id_mystery(MysteryType family, int mystery_index)  { return 
 int32_t lang_prayer_id_extra(int extra_index)                          { return (int32_t)(200 + extra_index); }
 /** @brief Prayer ID encoding for daily readings. */
 int32_t lang_prayer_id_readings(void)                                  { return 300; }
-/** @brief No-op in hardcoded path. */
-void lang_prayer_cache_received(int32_t id, const char *t)  { (void)id;(void)t; }
-/** @brief No-op in hardcoded path. */
-void lang_prayer_cache_failed(int32_t id)                   { (void)id; }
-/** @brief No-op in hardcoded path. */
-void lang_prayer_set_pending(int32_t id)                    { (void)id; }
-/** @brief Always false in hardcoded path. @return false */
-bool lang_prayer_fetch_in_flight(void)                      { return false; }
+
+// ── Downloaded-prayer overlay cache (hardcoded path, non-aplite) ─────────────
+// The hardcoded strings are English (American) only.  When the user selects a
+// different language (lang_current_code() != "en-us"), prayer TEXTS and TITLES are
+// fetched on demand from the phone's JSON language packs via PrayerRequest/
+// PrayerResponse and held here — one prayer at a time, which is exactly the Reader's
+// access pattern (menus, mystery names, and other UI strings stay English; the Reader
+// already has loading/retry/error UI for the fetch wait).  Aplite has no Reader
+// window, so it keeps the no-op stubs and never fetches.
+#if !defined(PBL_PLATFORM_APLITE)
+
+#define DL_TEXT_MAX 2048
+
+/** Prayer ID currently being fetched, or -1. */
+static int32_t s_dl_pending_id = -1;
+/** Prayer ID held in the overlay cache, or -1. */
+static int32_t s_dl_id = -1;
+/** Language code the cached prayer was fetched in. */
+static char    s_dl_lang[12] = "";
+/** Localised title of the cached prayer ("" = use built-in title). */
+static char    s_dl_title[64] = "";
+/** Heap-allocated localised text of the cached prayer. */
+static char   *s_dl_text = NULL;
+
+/** @brief Drop the overlay cache (called on language change). */
+void lang_dl_cache_invalidate(void) {
+  s_dl_id = -1;
+  s_dl_pending_id = -1;
+  s_dl_title[0] = '\0';
+  free(s_dl_text);
+  s_dl_text = NULL;
+}
+
+/** @brief True when the current language is served by the compiled-in strings. */
+static bool prv_lang_is_builtin(void) {
+  return strcmp(lang_current_code(), "en-us") == 0;
+}
+
+/** @brief Cached localised text for id, or NULL (NULL tells the Reader to fetch). */
+static const char *prv_dl_text_for(int32_t id) {
+  if (s_dl_id == id && s_dl_text && strcmp(s_dl_lang, lang_current_code()) == 0) {
+    return s_dl_text;
+  }
+  return NULL;
+}
+
+/** @brief Cached localised title for id, or NULL to use the built-in title. */
+static const char *prv_dl_title_for(int32_t id) {
+  if (s_dl_id == id && s_dl_title[0] && strcmp(s_dl_lang, lang_current_code()) == 0) {
+    return s_dl_title;
+  }
+  return NULL;
+}
+
+/**
+ * @brief Store a received prayer title+text in the overlay cache.
+ * @details Replaces whatever was cached before (single-slot cache).  Text is capped at
+ *          DL_TEXT_MAX.  Clears the pending marker.
+ */
+void lang_prayer_cache_received(int32_t id, const char *title, const char *text) {
+  if (!text || !text[0]) { s_dl_pending_id = -1; return; }
+
+  free(s_dl_text);
+  size_t needed = strlen(text) + 1;
+  if (needed > DL_TEXT_MAX) needed = DL_TEXT_MAX;
+  s_dl_text = (char *)malloc(needed);
+  if (!s_dl_text) { s_dl_id = -1; s_dl_pending_id = -1; return; }
+  memcpy(s_dl_text, text, needed - 1);
+  s_dl_text[needed - 1] = '\0';
+
+  snprintf(s_dl_title, sizeof(s_dl_title), "%s", title ? title : "");
+  snprintf(s_dl_lang, sizeof(s_dl_lang), "%s", lang_current_code());
+  s_dl_id = id;
+  s_dl_pending_id = -1;
+}
+
+/** @brief Mark the pending fetch as failed. */
+void lang_prayer_cache_failed(int32_t id) {
+  if (s_dl_pending_id == id) s_dl_pending_id = -1;
+}
+
+/** @brief Record that a fetch for id is in flight. */
+void lang_prayer_set_pending(int32_t id) {
+  s_dl_pending_id = id;
+}
+
+/** @brief True while a prayer fetch is in flight. @return bool */
+bool lang_prayer_fetch_in_flight(void) {
+  return s_dl_pending_id >= 0;
+}
+
+#else  /* aplite: no Reader, no fetching */
+
+void lang_dl_cache_invalidate(void)                                       { }
+void lang_prayer_cache_received(int32_t id, const char *ti, const char *t){ (void)id;(void)ti;(void)t; }
+void lang_prayer_cache_failed(int32_t id)                                 { (void)id; }
+void lang_prayer_set_pending(int32_t id)                                  { (void)id; }
+bool lang_prayer_fetch_in_flight(void)                                    { return false; }
+
+#endif /* !PBL_PLATFORM_APLITE */
 
 /**
  * @brief Return a localised UI string by integer index (hardcoded path).
@@ -335,7 +427,14 @@ const char *lang_mystery_name(MysteryType f, int m)  { return (f<4&&m>=0&&m<5) ?
 /** @brief Return the mystery scripture intro text (hardcoded path).
  *  @details Indexes s_hc_mysteries[f][2+m*2+1]; on aplite always returns "" (_MI macro).
  *  @param f MysteryType (0–3). @param m Mystery index 0–4. @return Intro text string. */
-const char *lang_mystery_intro(MysteryType f, int m) { return (f<4&&m>=0&&m<5) ? s_hc_mysteries[f][2+m*2+1] : ""; }
+const char *lang_mystery_intro(MysteryType f, int m) {
+  if (f >= 4 || m < 0 || m >= 5) return "";
+#if !defined(PBL_PLATFORM_APLITE)
+  // Non-builtin language: serve the downloaded intro, or NULL so the Reader fetches it.
+  if (!prv_lang_is_builtin()) return prv_dl_text_for(lang_prayer_id_mystery(f, m));
+#endif
+  return s_hc_mysteries[f][2+m*2+1];
+}
 
 /**
  * @brief Return the localised title for a prayer (hardcoded path).
@@ -346,6 +445,15 @@ const char *lang_mystery_intro(MysteryType f, int m) { return (f<4&&m>=0&&m<5) ?
  */
 const char *lang_prayer_title(PrayerType p) {
   if (p == PRAYER_ANNOUNCE_MYSTERY) return "Mystery";
+#if !defined(PBL_PLATFORM_APLITE)
+  // Non-builtin language: use the downloaded title when cached; otherwise fall back to
+  // the English title (never NULL — the Tracker uses titles for names/subtitles, and the
+  // Reader re-resolves its title once the localised one arrives).
+  if (!prv_lang_is_builtin()) {
+    const char *t = prv_dl_title_for(lang_prayer_id_fixed(p));
+    if (t) return t;
+  }
+#endif
   const int8_t bi = s_prayer_to_blob[p];
   return (bi >= 0) ? s_hc_prayers[bi][0] : "";
 }
@@ -359,6 +467,10 @@ const char *lang_prayer_title(PrayerType p) {
  */
 const char *lang_prayer_text(PrayerType p) {
   if (p == PRAYER_ANNOUNCE_MYSTERY) return "";
+#if !defined(PBL_PLATFORM_APLITE)
+  // Non-builtin language: serve the downloaded text, or NULL so the Reader fetches it.
+  if (!prv_lang_is_builtin()) return prv_dl_text_for(lang_prayer_id_fixed(p));
+#endif
   const int8_t bi = s_prayer_to_blob[p];
   return (bi >= 0) ? s_hc_prayers[bi][1] : "";
 }
@@ -433,11 +545,13 @@ void lang_list_update(const char *pipe_delimited) {
   persist_write_string(LANG_LIST_PERSIST_KEY, pipe_delimited);
 }
 /**
- * @brief Return the number of known languages (hardcoded path; at least 1).
- * @return Count of languages, minimum 1 (English fallback).
+ * @brief Return the number of known languages (hardcoded path).
+ * @details Falls back to the 3 bundled languages when the phone has never sent a list
+ *          (matches the fallback table in lang_list_get()).
+ * @return Count of languages, minimum 3.
  */
 int lang_list_count(void) {
-  return s_hc_lang_list_count > 0 ? s_hc_lang_list_count : 1;
+  return s_hc_lang_list_count > 0 ? s_hc_lang_list_count : 3;
 }
 /**
  * @brief Return the nth language list entry (hardcoded path).
@@ -448,11 +562,28 @@ const LangListEntry *lang_list_get(int i) {
   if (s_hc_lang_list_count > 0) {
     return (i >= 0 && i < s_hc_lang_list_count) ? &s_hc_lang_list[i] : NULL;
   }
-  static const LangListEntry fallback = { "en-us", "English (American)" };
-  return (i == 0) ? &fallback : NULL;
+  // Fallback list matching the packs bundled with the phone app, so the Language
+  // menu works even before the phone has ever sent a LangList message.
+  static const LangListEntry fallback[] = {
+    { "en-us",   "English (American)"    },
+    { "en-trad", "English (Traditional)" },
+    { "la",      "Latin"                 },
+  };
+  return (i >= 0 && i < (int)(sizeof(fallback) / sizeof(fallback[0]))) ? &fallback[i] : NULL;
 }
-/** @brief Return 0; hardcoded path always uses the first (only) language. @return 0 */
-int  lang_list_find_current(void) { return 0; }
+/**
+ * @brief Return the list index of the currently selected language.
+ * @details Matches lang_current_code() against the list entries; 0 if not found.
+ * @return Index into the language list.
+ */
+int lang_list_find_current(void) {
+  const char *code = lang_current_code();
+  for (int i = 0; i < lang_list_count(); i++) {
+    const LangListEntry *e = lang_list_get(i);
+    if (e && strcmp(e->code, code) == 0) return i;
+  }
+  return 0;
+}
 /**
  * @brief Return the stored language pack version (hardcoded path).
  * @details Always returns 1; the hardcoded pack has no persistent header.
@@ -1220,4 +1351,49 @@ const char *lang_readings_title(void) {
  */
 const char *lang_readings_text(void) {
   return s_readings_text_buf;
+}
+
+// ── Current language selection (shared by both paths) ────────────────────────
+
+/** Currently selected language code, lazily loaded from persist. */
+static char s_current_lang_code[12] = "";
+/** True once s_current_lang_code has been loaded from persist. */
+static bool s_current_lang_loaded = false;
+
+/**
+ * @brief Return the currently selected language code.
+ * @details Lazily loads from LANG_CURRENT_PERSIST_KEY on first call; defaults to
+ *          "en-us" when nothing is stored.
+ * @return Null-terminated language code; never NULL.
+ */
+const char *lang_current_code(void) {
+  if (!s_current_lang_loaded) {
+    s_current_lang_loaded = true;
+    if (persist_exists(LANG_CURRENT_PERSIST_KEY)) {
+      persist_read_string(LANG_CURRENT_PERSIST_KEY, s_current_lang_code,
+                          sizeof(s_current_lang_code));
+    }
+    if (!s_current_lang_code[0]) {
+      strncpy(s_current_lang_code, "en-us", sizeof(s_current_lang_code) - 1);
+    }
+  }
+  return s_current_lang_code;
+}
+
+/**
+ * @brief Set and persist the current language, invalidating the download cache.
+ * @details NULL/"" resets to "en-us".  No-op (returns false) when the code is
+ *          already current.
+ * @param code Language code, e.g. "la".
+ * @return true if the language changed.
+ */
+bool lang_set_current(const char *code) {
+  if (!code || !code[0]) code = "en-us";
+  if (strcmp(lang_current_code(), code) == 0) return false;
+
+  strncpy(s_current_lang_code, code, sizeof(s_current_lang_code) - 1);
+  s_current_lang_code[sizeof(s_current_lang_code) - 1] = '\0';
+  persist_write_string(LANG_CURRENT_PERSIST_KEY, s_current_lang_code);
+  lang_dl_cache_invalidate();
+  return true;
 }

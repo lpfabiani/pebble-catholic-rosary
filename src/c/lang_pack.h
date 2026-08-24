@@ -131,11 +131,12 @@ const char *lang_readings_text(void);
 
 /**
  * Called by main.c when MESSAGE_KEY_PrayerResponse arrives.
- * Stores the received text in the appropriate hot or cold cache slot.
+ * Stores the received title and text in the appropriate cache slot.
  * @param prayer_id The prayer_id that was requested.
+ * @param title     Localised prayer title, or NULL to keep the built-in title.
  * @param text      Null-terminated prayer text received from the phone.
  */
-void lang_prayer_cache_received(int32_t prayer_id, const char *text);
+void lang_prayer_cache_received(int32_t prayer_id, const char *title, const char *text);
 
 /**
  * Called by main.c when MESSAGE_KEY_PrayerError arrives.
@@ -319,3 +320,29 @@ const LangListEntry *lang_list_get(int index);
  * or 0 if not found.
  */
 int lang_list_find_current(void);
+
+/**
+ * Persistent storage key holding the currently selected language code
+ * (null-terminated string, e.g. "la").  Absent = "en-us".
+ */
+#define LANG_CURRENT_PERSIST_KEY 7
+
+/**
+ * Return the currently selected language code (e.g. "en-us", "la").
+ * Always non-NULL; defaults to "en-us".
+ */
+const char *lang_current_code(void);
+
+/**
+ * Set the current language by code and persist the choice.  Invalidates the
+ * downloaded-prayer cache so the next Reader open fetches in the new language.
+ * A code of NULL/"" resets to "en-us".  No-op if the code is already current.
+ * @return true if the language actually changed.
+ */
+bool lang_set_current(const char *code);
+
+/**
+ * Drop the downloaded-prayer overlay cache (no-op on aplite / download path).
+ * Called by lang_set_current(); exposed for the shared implementation.
+ */
+void lang_dl_cache_invalidate(void);

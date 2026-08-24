@@ -1,77 +1,18 @@
 #include <pebble.h>
+#include <stddef.h>
 #include "rosary_data.h"
 #include "lang_pack.h"
 #include "window_menu.h"
 #include "window_tracker.h"
 #include "window_reader.h"
 
-// MESSAGE_KEY_* constants: defined here for the new protocol.
-// Keys 10001–10014 match package.json messageKeys order.
-#ifndef MESSAGE_KEY_SettingAutoAdvance
-#define MESSAGE_KEY_SettingAutoAdvance    10001
-#endif
-#ifndef MESSAGE_KEY_SettingTheme
-#define MESSAGE_KEY_SettingTheme          10002
-#endif
-#ifndef MESSAGE_KEY_SettingFatimaIncluded
-#define MESSAGE_KEY_SettingFatimaIncluded 10003
-#endif
-#ifndef MESSAGE_KEY_SettingVibration
-#define MESSAGE_KEY_SettingVibration      10004
-#endif
-#ifndef MESSAGE_KEY_SettingRosaryMode
-#define MESSAGE_KEY_SettingRosaryMode     10015
-#endif
-#ifndef MESSAGE_KEY_LangList
-#define MESSAGE_KEY_LangList              10005
-#endif
-#ifndef MESSAGE_KEY_MetaRequest
-#define MESSAGE_KEY_MetaRequest           10006  /* cstring: language code */
-#endif
-#ifndef MESSAGE_KEY_MetaResponse
-#define MESSAGE_KEY_MetaResponse          10007  /* byte_array: metadata blob */
-#endif
-#ifndef MESSAGE_KEY_PrayerRequest
-#define MESSAGE_KEY_PrayerRequest         10008  /* int32: prayer_id */
-#endif
-#ifndef MESSAGE_KEY_PrayerLang
-#define MESSAGE_KEY_PrayerLang            10009  /* cstring: language code */
-#endif
-#ifndef MESSAGE_KEY_PrayerResponse
-#define MESSAGE_KEY_PrayerResponse        10010  /* cstring: prayer text */
-#endif
-#ifndef MESSAGE_KEY_PrayerError
-#define MESSAGE_KEY_PrayerError           10011  /* int32: error code */
-#endif
-// "ReadingsRequest"/"ReadingsTitle"/"ReadingsText" ARE declared in package.json's
-// messageKeys, so the build assigns them real values (alphabetically: LangList=10005,
-// PackRequest..PackNack=10006-10010, ReadingsRequest=10011, ReadingsText=10013,
-// ReadingsTitle=10012 — see build/js/message_keys.json). Those come in via
-// message_keys.auto.h as `extern uint32_t` symbols, which #ifndef can't detect (it only
-// sees macros), so these fallbacks were silently shadowing the real values with an
-// off-by-one guess — dict_find() below was looking up the wrong keys, so the Daily
-// Readings response never matched and menu_window_readings_received() never ran.
-#ifndef MESSAGE_KEY_ReadingsRequest
-#define MESSAGE_KEY_ReadingsRequest       10011
-#endif
-#ifndef MESSAGE_KEY_ReadingsTitle
-#define MESSAGE_KEY_ReadingsTitle         10012
-#endif
-#ifndef MESSAGE_KEY_ReadingsText
-#define MESSAGE_KEY_ReadingsText          10013
-#endif
-#if TESTING
-// "PingRequest"/"PingResponse" are also in package.json's messageKeys (appended after
-// SettingFontSize), so they come in via message_keys.auto.h as real `extern uint32_t`
-// symbols (currently 10015/10016) — these fallbacks are dead unless that header is
-// missing, matching the pattern above.
-#ifndef MESSAGE_KEY_PingRequest
-#define MESSAGE_KEY_PingRequest           10015  /* int32: dummy value, diagnostic round-trip */
-#endif
-#ifndef MESSAGE_KEY_PingResponse
-#define MESSAGE_KEY_PingResponse          10016  /* cstring: diagnostic reply text */
-#endif
-#endif /* TESTING */
+// MESSAGE_KEY_* symbols: ALL keys used here are declared in package.json's messageKeys,
+// so pebble.h (via message_keys.auto.h) provides them as `extern uint32_t` with their
+// real build-assigned values — see build/js/message_keys.json for the current mapping.
+// Never add hand-written `#ifndef MESSAGE_KEY_X #define X <n>` fallbacks for such keys:
+// #ifndef only sees macros, not externs, so a fallback silently SHADOWS the real value
+// with a guess (this exact bug once broke Daily Readings, and later left a vestigial
+// SettingRosaryMode=10015 colliding with PingRequest).
 
 /** Error codes sent in MESSAGE_KEY_PrayerError. */
 #define PRAYER_ERR_NO_CONNECTION  0
@@ -96,53 +37,26 @@ AppSettings g_settings = {
   .fatima_included   = true,
   .vibration_enabled = true,
   .font_size         = FONT_SIZE_MEDIUM,
+  .vibration_level   = VIB_HIGH,
+#if FEATURE_DARK_PRAYING
+  .dark_praying      = false,
+#endif
 };
 
-// ── Meta / Prayer request helpers ─────────────────────────────────────────────
-
-/**
- * @brief Send a MetaRequest for the current language to the phone.
- * @details Determines the active language code from lang_list_get(), falls back to
- *          "en-us", then sends MESSAGE_KEY_MetaRequest via the AppMessage outbox.
- *          Used at startup when no metadata is cached and after a language change.
- *          The app shows the menu immediately with hardcoded fallbacks; strings are
- *          updated when MetaResponse arrives.
- * @return void
- */
-static void prv_request_meta(void) {
-  /* Determine language code to request */
-  const char *code = "en-us";
-  int idx = lang_list_find_current();
-  const LangListEntry *entry = lang_list_get(idx);
-  if (entry && entry->code[0]) code = entry->code;
-
-  APP_LOG(APP_LOG_LEVEL_INFO, "Sending MetaRequest for '%s'", code);
-
-  DictionaryIterator *iter;
-  AppMessageResult result = app_message_outbox_begin(&iter);
-  if (result == APP_MSG_OK) {
-    dict_write_cstring(iter, MESSAGE_KEY_MetaRequest, code);
-    app_message_outbox_send();
-  } else {
-    APP_LOG(APP_LOG_LEVEL_WARNING, "MetaRequest outbox busy (%d)", result);
-  }
-}
+// ── Prayer request helper ─────────────────────────────────────────────────────
 
 /**
  * @brief Send a PrayerRequest for the given prayer_id to the phone.
- * @details Resolves the active language code, calls lang_prayer_set_pending() to mark the
- *          ID as in-flight, then sends MESSAGE_KEY_PrayerRequest and MESSAGE_KEY_PrayerLang
- *          together via the AppMessage outbox.  Called by window_reader.c when text is not
- *          cached.
+ * @details Uses the persisted current language code, calls lang_prayer_set_pending() to
+ *          mark the ID as in-flight, then sends MESSAGE_KEY_PrayerRequest and
+ *          MESSAGE_KEY_PrayerLang together via the AppMessage outbox.  Called by
+ *          window_reader.c when text is not cached (only ever happens for non-English
+ *          languages — English is compiled in).
  * @param prayer_id Encoded prayer ID (see lang_prayer_id_* functions).
  * @return void
  */
 void app_request_prayer(int32_t prayer_id) {
-  /* Determine language code */
-  const char *code = "en-us";
-  int idx = lang_list_find_current();
-  const LangListEntry *entry = lang_list_get(idx);
-  if (entry && entry->code[0]) code = entry->code;
+  const char *code = lang_current_code();
 
   APP_LOG(APP_LOG_LEVEL_INFO, "Sending PrayerRequest id=%ld lang='%s'",
           (long)prayer_id, code);
@@ -200,17 +114,28 @@ static void prv_save_settings(void) {
 /**
  * @brief Load g_settings from flash storage, applying range-validation guards.
  * @details Reads AppSettings from PERSIST_KEY_SETTINGS if it exists, then validates
- *          auto_advance, theme, rosary_mode, and font_size against their respective _COUNT
- *          values, clamping any out-of-range value to its safe default.
+ *          enum fields against their respective _COUNT values, clamping any out-of-range
+ *          value to its safe default.  Blobs persisted before v1.2.0 are shorter than the
+ *          current struct (fields are only ever appended): persist_read_data reads what's
+ *          there and leaves the tail at initializer defaults, and vibration_level is then
+ *          migrated from the legacy vibration_enabled bool.
  * @return void
  */
 static void prv_load_settings(void) {
   if (persist_exists(PERSIST_KEY_SETTINGS)) {
-    persist_read_data(PERSIST_KEY_SETTINGS, &g_settings, sizeof(g_settings));
+    int32_t bytes = persist_read_data(PERSIST_KEY_SETTINGS, &g_settings, sizeof(g_settings));
     if (g_settings.auto_advance >= AUTO_ADVANCE_COUNT) g_settings.auto_advance = AUTO_ADVANCE_OFF;
     if (g_settings.theme >= THEME_COUNT) g_settings.theme = THEME_DARK;
     if (g_settings.rosary_mode >= ROSARY_MODE_COUNT) g_settings.rosary_mode = ROSARY_MODE_TRADITIONAL;
     if (g_settings.font_size >= FONT_SIZE_COUNT) g_settings.font_size = FONT_SIZE_MEDIUM;
+
+    /* Pre-v1.2.0 blob (no vibration_level yet): derive from the legacy bool. */
+    if (bytes >= 0 && (size_t)bytes <= offsetof(AppSettings, vibration_level)) {
+      g_settings.vibration_level = g_settings.vibration_enabled ? VIB_HIGH : VIB_OFF;
+    }
+    if (g_settings.vibration_level >= VIB_LEVEL_COUNT) g_settings.vibration_level = VIB_HIGH;
+    /* Keep the legacy bool in sync for downgrade safety. */
+    g_settings.vibration_enabled = (g_settings.vibration_level != VIB_OFF);
   }
 }
 
@@ -249,7 +174,7 @@ void clear_rosary_state(void) {
  * @brief Handle all incoming AppMessage dictionaries.
  * @details Dispatches on message keys: SettingAutoAdvance, SettingTheme,
  *          SettingFatimaIncluded, SettingVibration, SettingRosaryMode (clears rosary
- *          state on mode change), LangList, MetaResponse, PrayerResponse,
+ *          state on mode change), SettingDarkPraying, SettingLanguage, LangList, PrayerResponse,
  *          PrayerError, ReadingsTitle/Text.  Persists and refreshes as appropriate.
  * @param iter    Dictionary iterator for the received message.
  * @param context Unused context pointer.
@@ -295,8 +220,34 @@ static void prv_inbox_received(DictionaryIterator *iter, void *context) {
 
   t = dict_find(iter, MESSAGE_KEY_SettingVibration);
   if (t) {
-    g_settings.vibration_enabled = (bool)t->value->int32;
+    // v1.2.0+: 0=Off, 1=Low, 2=High (older phone configs sent bool 0/1, which still
+    // maps sensibly: 0→Off, 1→Low).
+    int val = (int)t->value->int32;
+    if (val >= 0 && val < VIB_LEVEL_COUNT) {
+      g_settings.vibration_level   = (VibrationLevel)val;
+      g_settings.vibration_enabled = (val != VIB_OFF);
+      settings_changed = true;
+    }
+  }
+
+#if FEATURE_DARK_PRAYING
+  t = dict_find(iter, MESSAGE_KEY_SettingDarkPraying);
+  if (t) {
+    g_settings.dark_praying = (bool)t->value->int32;
     settings_changed = true;
+  }
+#endif
+
+  t = dict_find(iter, MESSAGE_KEY_SettingLanguage);
+  if (t) {
+    // Clay sends the select's value index; order matches the bundled packs.
+    static const char *const codes[] = { "en-us", "en-trad", "la" };
+    int val = (int)t->value->int32;
+    if (val >= 0 && val < (int)(sizeof(codes) / sizeof(codes[0]))) {
+      if (lang_set_current(codes[val])) {
+        tracker_window_refresh();
+      }
+    }
   }
 
   t = dict_find(iter, MESSAGE_KEY_SettingRosaryMode);
@@ -337,25 +288,17 @@ static void prv_inbox_received(DictionaryIterator *iter, void *context) {
     lang_list_update(t->value->cstring);
   }
 
-  // ── Metadata response ────────────────────────────────────────────────────────
-
-  t = dict_find(iter, MESSAGE_KEY_MetaResponse);
-  if (t && t->type == TUPLE_BYTE_ARRAY) {
-    APP_LOG(APP_LOG_LEVEL_INFO, "MetaResponse: %u bytes", t->length);
-    if (lang_meta_received(t->value->data, (uint16_t)t->length)) {
-      tracker_window_refresh();
-    }
-    return;
-  }
-
   // ── Prayer response ──────────────────────────────────────────────────────────
 
   t = dict_find(iter, MESSAGE_KEY_PrayerResponse);
   if (t && t->type == TUPLE_CSTRING) {
     APP_LOG(APP_LOG_LEVEL_INFO, "PrayerResponse received");
-    Tuple *t_id = dict_find(iter, MESSAGE_KEY_PrayerRequest);
+    Tuple *t_id    = dict_find(iter, MESSAGE_KEY_PrayerRequest);
+    Tuple *t_title = dict_find(iter, MESSAGE_KEY_PrayerTitle);
     int32_t prayer_id = t_id ? t_id->value->int32 : -1;
-    lang_prayer_cache_received(prayer_id, t->value->cstring);
+    lang_prayer_cache_received(prayer_id,
+                               t_title ? t_title->value->cstring : NULL,
+                               t->value->cstring);
 #if !defined(PBL_PLATFORM_APLITE)
     reader_window_prayer_received();
 #endif
@@ -378,7 +321,21 @@ static void prv_inbox_received(DictionaryIterator *iter, void *context) {
     return;
   }
 
-  // ── Daily Readings response ──────────────────────────────────────────────────
+  // ── Daily Readings index reply (day/saint title + availability bitmask) ─────
+
+#if !defined(PBL_PLATFORM_APLITE)
+  {
+    Tuple *t_avail = dict_find(iter, MESSAGE_KEY_ReadingsAvail);
+    if (t_avail) {
+      Tuple *t_day = dict_find(iter, MESSAGE_KEY_ReadingsDay);
+      menu_window_readings_index_received(t_day ? t_day->value->cstring : NULL,
+                                          t_avail->value->int32);
+      return;
+    }
+  }
+#endif
+
+  // ── Daily Readings section response ─────────────────────────────────────────
 
   {
     Tuple *t_title = dict_find(iter, MESSAGE_KEY_ReadingsTitle);
@@ -493,11 +450,6 @@ static void init(void) {
   reader_window_create();
 #endif
   window_stack_push(menu_window_get(), false);
-
-  /* If no metadata is cached, request it now — no loading screen needed */
-  if (!lang_pack_is_available()) {
-    prv_request_meta();
-  }
 }
 
 /**
