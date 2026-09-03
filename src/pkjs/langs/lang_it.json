@@ -1,0 +1,215 @@
+{
+  "metadata": {
+    "language_code": "it",
+    "language_name": "Italian",
+    "version": 1
+  },
+  "ui": {
+    "introduction": "Introduzione",
+    "conclusion": "Conclusione",
+    "pause_reflection": "Pausa per la meditazione",
+    "resume": "Riprendi",
+    "today_mystery": "Mistero del giorno",
+    "rosary": "Rosario",
+    "prayer_drawer": "Preghiere",
+    "all_rosary_prayers": "Tutte le preghiere",
+    "days": [
+      "Dom",
+      "Lun",
+      "Mar",
+      "Mer",
+      "Gio",
+      "Ven",
+      "Sab"
+    ],
+    "daily_readings": "Letture del Giorno",
+    "settings": "Impostazioni",
+    "jump_to": "Vai a",
+    "rosary_complete": "Rosario completato\n\nGloria al Padre",
+    "praying": "Preghiera",
+    "choose_day": "Scegli Giorno",
+    "today": "Oggi",
+    "reading_1": "1ª Lettura",
+    "reading_psalm": "Salmo",
+    "reading_2": "2ª Lettura",
+    "reading_ga": "Acclamazione",
+    "reading_gospel": "Vangelo",
+    "settings_appearance": "Aspetto",
+    "settings_about": "Informazioni",
+    "settings_appearance_sub": "Lingua, tema, dimensione",
+    "settings_praying_sub": "Avanzamento, vibrazione...",
+    "settings_version": "Versione",
+    "settings_language": "Lingua",
+    "settings_theme": "Tema",
+    "settings_text_size": "Dimensione Testo",
+    "settings_beads": "Grani",
+    "theme_dark": "Scuro",
+    "theme_light": "Chiaro",
+    "theme_color": "Colore",
+    "font_small": "Piccolo",
+    "font_medium": "Medio",
+    "font_large": "Grande",
+    "settings_auto_advance": "Avanzamento Auto",
+    "value_off": "Disattivato",
+    "value_on": "Attivato",
+    "auto_next": "Successivo",
+    "auto_next_open": "Succ.+Apri",
+    "settings_fatima": "Preghiera di Fatima",
+    "settings_vibration": "Vibrazione",
+    "vib_low": "Bassa",
+    "vib_high": "Alta",
+    "settings_rosary_mode": "Modalità Rosario",
+    "mode_traditional": "Tradizionale",
+    "mode_complete": "Completo",
+    "settings_dark_praying": "Preghiera al Buio"
+  },
+  "mysteries": {
+    "joyful": {
+      "name": "Misteri Gaudiosi",
+      "short": "Gaudiosi",
+      "mysteries": [
+        {
+          "name": "Annunciazione",
+          "intro": "L'angelo Gabriele fu mandato da Dio in una città della Galilea, chiamata Nazaret, a una vergine, promessa sposa di un uomo della casa di Davide, chiamato Giuseppe. La vergine si chiamava Maria. Entrando da lei, disse: Rallegrati, piena di grazia, il Signore è con te.\n- Lc 1,26-28"
+        },
+        {
+          "name": "Visitazione",
+          "intro": "Appena Elisabetta ebbe udito il saluto di Maria, il bambino le sussultò nel grembo. Elisabetta fu colmata di Spirito Santo ed esclamò a gran voce: Benedetta tu fra le donne e benedetto il frutto del tuo grembo!\n- Lc 1,41-42"
+        },
+        {
+          "name": "Natività",
+          "intro": "Mentre si trovavano in quel luogo, si compirono per lei i giorni del parto. Diede alla luce il suo figlio primogenito, lo avvolse in fasce e lo depose in una mangiatoia, perché non c'era posto per loro nell'albergo.\n- Lc 2,6-7"
+        },
+        {
+          "name": "Presentazione al Tempio",
+          "intro": "Quando furono compiuti i giorni della loro purificazione rituale, secondo la legge di Mosè, portarono il bambino a Gerusalemme per presentarlo al Signore. Egli lo accolse tra le braccia e benedisse Dio, dicendo: Ora puoi lasciare, o Signore, che il tuo servo vada in pace, secondo la tua parola; perché i miei occhi hanno visto la tua salvezza.\n- Lc 2,22.28-30"
+        },
+        {
+          "name": "Ritrovamento al Tempio",
+          "intro": "Dopo tre giorni lo trovarono nel tempio, seduto in mezzo ai maestri, mentre li ascoltava e li interrogava. E tutti quelli che l'udivano erano pieni di stupore per la sua intelligenza e le sue risposte.\n- Lc 2,46-47"
+        }
+      ]
+    },
+    "sorrowful": {
+      "name": "Misteri Dolorosi",
+      "short": "Dolorosi",
+      "mysteries": [
+        {
+          "name": "Agonia nell'Orto",
+          "intro": "Padre, se vuoi, allontana da me questo calice! Tuttavia non sia fatta la mia, ma la tua volontà. Gli apparve allora un angelo dal cielo per confortarlo. In preda all'angoscia, pregava più intensamente, e il suo sudore diventò come gocce di sangue che cadono a terra.\n- Lc 22,42-44"
+        },
+        {
+          "name": "Flagellazione",
+          "intro": "Allora Pilato fece prendere Gesù e lo fece flagellare.\n- Gv 19,1\n\nEgli è stato trafitto per le nostre colpe, schiacciato per le nostre iniquità. Per le sue piaghe noi siamo stati guariti.\n- Is 53,5"
+        },
+        {
+          "name": "Incoronazione di Spine",
+          "intro": "Lo spogliarono e gli fecero indossare un mantello scarlatto, intrecciarono una corona di spine, gliela posero sul capo e gli misero una canna nella mano destra. Poi, inginocchiandosi davanti a lui, lo deridevano: Salve, re dei Giudei!\n- Mt 27,28-29"
+        },
+        {
+          "name": "Salita al Calvario",
+          "intro": "Portando la croce, si avviò verso il luogo del Cranio, detto in ebraico Golgota.\n- Gv 19,17\n\nSe qualcuno vuole venire dietro a me, rinneghi se stesso, prenda la sua croce ogni giorno e mi segua.\n- Lc 9,23"
+        },
+        {
+          "name": "Crocifissione e Morte",
+          "intro": "Dopo questo, Gesù, sapendo che ogni cosa era stata ormai compiuta, disse, perché si compisse la Scrittura: Ho sete. Vi era lì un vaso pieno di aceto; posero perciò una spugna imbevuta di aceto in cima a una canna e gliela accostarono alla bocca. Dopo aver preso l'aceto, Gesù disse: È compiuto! E, chinato il capo, spirò.\n- Gv 19,28-30"
+        }
+      ]
+    },
+    "glorious": {
+      "name": "Misteri Gloriosi",
+      "short": "Gloriosi",
+      "mysteries": [
+        {
+          "name": "Risurrezione",
+          "intro": "Entrando nel sepolcro, videro un giovane, seduto sulla destra, vestito d'una veste bianca, ed ebbero paura. Ma egli disse loro: Non abbiate paura! Voi cercate Gesù Nazareno, il crocifisso. È risorto, non è qui.\n- Mc 16,5-6"
+        },
+        {
+          "name": "Ascensione",
+          "intro": "Dopo aver detto queste cose, mentre lo guardavano, fu elevato in alto e una nube lo sottrasse ai loro occhi. Essi stavano fissando il cielo mentre egli se n'andava, quand'ecco due uomini in bianche vesti si presentarono a loro e dissero: Uomini di Galilea, perché state a guardare il cielo? Questo Gesù, che è stato di tra voi assunto in cielo, verrà allo stesso modo in cui l'avete visto andare in cielo.\n- At 1,9-11"
+        },
+        {
+          "name": "Discesa dello Spirito Santo",
+          "intro": "Mentre stava compiendosi il giorno della Pentecoste, si trovavano tutti insieme nello stesso luogo. Venne all'improvviso dal cielo un fragore, quasi un vento che si abbatte gagliardo, e riempì tutta la casa dove si trovavano. Apparvero loro lingue come di fuoco, che si dividevano, e si posarono su ciascuno di loro; e tutti furono colmati di Spirito Santo.\n- At 2,1-4"
+        },
+        {
+          "name": "Assunzione di Maria",
+          "intro": "Un segno grandioso apparve nel cielo: una donna vestita di sole, con la luna sotto i suoi piedi e sul capo una corona di dodici stelle.\n- Ap 12,1\n\nPerché ha guardato l'umiltà della sua serva. D'ora in poi tutte le generazioni mi chiameranno beata.\n- Lc 1,48"
+        },
+        {
+          "name": "Incoronazione di Maria",
+          "intro": "Un segno grandioso apparve nel cielo: una donna vestita di sole, con la luna sotto i suoi piedi e sul capo una corona di dodici stelle.\n- Ap 12,1\n\nTu sei la gloria di Gerusalemme, tu sei la gioia d'Israele, tu sei l'onore del nostro popolo.\n- Gdt 15,9"
+        }
+      ]
+    },
+    "luminous": {
+      "name": "Misteri della Luce",
+      "short": "Luce",
+      "mysteries": [
+        {
+          "name": "Battesimo di Gesù",
+          "intro": "Appena battezzato, Gesù uscì dall'acqua: ed ecco, si aprirono per lui i cieli ed egli vide lo Spirito di Dio discendere come una colomba e venire sopra di lui. Ed ecco una voce dal cielo che disse: Questi è il Figlio mio, l'amato: in lui ho posto il mio compiacimento.\n- Mt 3,16-17"
+        },
+        {
+          "name": "Nozze di Cana",
+          "intro": "Venuto a mancare il vino, la madre di Gesù gli disse: Non hanno vino. E Gesù rispose: Donna, che vuoi da me? Non è ancora giunta la mia ora. Sua madre disse ai servitori: Qualsiasi cosa vi dica, fatela.\n- Gv 2,3-5"
+        },
+        {
+          "name": "Annuncio del Regno",
+          "intro": "Il tempo è compiuto e il regno di Dio è vicino; convertitevi e credete nel Vangelo.\n- Mc 1,15\n\nBeati i poveri in spirito, perché di essi è il regno dei cieli.\n- Mt 5,3"
+        },
+        {
+          "name": "Trasfigurazione",
+          "intro": "Sei giorni dopo, Gesù prese con sé Pietro, Giacomo e Giovanni, suo fratello, e li condusse in disparte, su un alto monte. E fu trasfigurato davanti a loro: il suo volto brillò come il sole e le sue vesti divennero candide come la luce. Ed ecco, una nube luminosa li coprì con la sua ombra, e dalla nube una voce disse: Questi è il Figlio mio, l'amato: in lui ho posto il mio compiacimento. Ascoltatelo.\n- Mt 17,1-2.5"
+        },
+        {
+          "name": "Istituzione dell'Eucaristia",
+          "intro": "Poi prese il pane, rese grazie, lo spezzò e lo diede loro dicendo: Questo è il mio corpo, che è dato per voi; fate questo in memoria di me. Allo stesso modo, dopo aver cenato, prese il calice dicendo: Questo calice è la nuova alleanza nel mio sangue, che è versato per voi.\n- Lc 22,19-20"
+        }
+      ]
+    }
+  },
+  "prayers": {
+    "sign_of_cross": {
+      "title": "Segno della Croce",
+      "text": "Nel nome del Padre, del Figlio e dello Spirito Santo. Amen."
+    },
+    "opening_invocation": {
+      "title": "Invocazione",
+      "text": "O Dio, vieni a salvarmi.\nSignore, vieni presto in mio aiuto.\nGloria al Padre e al Figlio e allo Spirito Santo. Come era nel principio, e ora e sempre, nei secoli dei secoli. Amen."
+    },
+    "glory_be": {
+      "title": "Gloria al Padre",
+      "text": "Gloria al Padre e al Figlio e allo Spirito Santo. Come era nel principio, e ora e sempre, nei secoli dei secoli. Amen."
+    },
+    "our_father": {
+      "title": "Padre Nostro",
+      "text": "Padre nostro, che sei nei cieli, sia santificato il tuo nome, venga il tuo regno, sia fatta la tua volontà, come in cielo così in terra. Dacci oggi il nostro pane quotidiano, e rimetti a noi i nostri debiti come noi li rimettiamo ai nostri debitori, e non ci indurre in tentazione, ma liberaci dal male. Amen."
+    },
+    "hail_mary": {
+      "title": "Ave Maria",
+      "text": "Ave, o Maria, piena di grazia, il Signore è con te. Tu sei benedetta fra le donne e benedetto è il frutto del tuo seno, Gesù. Santa Maria, Madre di Dio, prega per noi peccatori, adesso e nell'ora della nostra morte. Amen."
+    },
+    "fatima": {
+      "title": "Preghiera di Fatima",
+      "text": "O Gesù mio, perdona le nostre colpe, preservaci dal fuoco dell'inferno, porta in cielo tutte le anime, specialmente le più bisognose della tua misericordia."
+    },
+    "hail_holy_queen": {
+      "title": "Salve Regina",
+      "text": "Salve, Regina, madre di misericordia, vita, dolcezza e speranza nostra, salve. A te ricorriamo, esuli figli di Eva; a te sospiriamo, gementi e piangenti in questa valle di lacrime. Orsù dunque, avvocata nostra, rivolgi a noi gli occhi tuoi misericordiosi. E mostraci, dopo questo esilio, Gesù, il frutto benedetto del tuo seno. O clemente, o pia, o dolce Vergine Maria."
+    },
+    "closing_dialogue": {
+      "title": "Preghiera Conclusiva",
+      "text": "V. Prega per noi, santa Madre di Dio.\nR. Perché siamo resi degni delle promesse di Cristo.\n\nPreghiamo: O Dio, il cui Figlio unigenito, con la sua vita, morte e risurrezione, ci ha acquistato i premi della vita eterna, concedi a noi che meditiamo questi misteri nel santissimo Rosario della Beata Vergine Maria, di imitare ciò che contengono e conseguire ciò che promettono. Per Cristo nostro Signore. Amen."
+    },
+    "litany_of_loreto": {
+      "title": "Litanie Lauretane",
+      "text": "Signore, pietà. Cristo, pietà. Signore, pietà.\nCristo, ascoltaci. Cristo, esaudiscici.\nDio, Padre del cielo, abbi pietà di noi.\nDio Figlio, Redentore del mondo, abbi pietà di noi.\nDio, Spirito Santo, abbi pietà di noi.\nSanta Trinità, unico Dio, abbi pietà di noi.\nSanta Maria, prega per noi.\nSanta Madre di Dio, prega per noi.\nSanta Vergine delle vergini, prega per noi.\nMadre di Cristo, prega per noi.\nMadre della Chiesa, prega per noi.\nMadre della divina grazia, prega per noi.\nMadre purissima, prega per noi.\nMadre castissima, prega per noi.\nMadre sempre vergine, prega per noi.\nMadre immacolata, prega per noi.\nMadre degna d'amore, prega per noi.\nMadre ammirabile, prega per noi.\nMadre del buon consiglio, prega per noi.\nMadre del Creatore, prega per noi.\nMadre del Salvatore, prega per noi.\nVergine prudentissima, prega per noi.\nVergine da onorare, prega per noi.\nVergine da lodare, prega per noi.\nVergine potente, prega per noi.\nVergine clemente, prega per noi.\nVergine fedele, prega per noi.\nSpecchio della santità di Dio, prega per noi.\nSede della Sapienza, prega per noi.\nCausa della nostra letizia, prega per noi.\nTempio dello Spirito Santo, prega per noi.\nTabernacolo dell'eterna gloria, prega per noi.\nDimora tutta consacrata a Dio, prega per noi.\nRosa mistica, prega per noi.\nTorre di Davide, prega per noi.\nTorre d'avorio, prega per noi.\nCasa d'oro, prega per noi.\nArca dell'alleanza, prega per noi.\nPorta del cielo, prega per noi.\nStella del mattino, prega per noi.\nSalute degli infermi, prega per noi.\nRifugio dei peccatori, prega per noi.\nConforto dei migranti, prega per noi.\nConsolatrice degli afflitti, prega per noi.\nAiuto dei cristiani, prega per noi.\nRegina degli angeli, prega per noi.\nRegina dei patriarchi, prega per noi.\nRegina dei profeti, prega per noi.\nRegina degli apostoli, prega per noi.\nRegina dei martiri, prega per noi.\nRegina dei confessori della fede, prega per noi.\nRegina delle vergini, prega per noi.\nRegina di tutti i santi, prega per noi.\nRegina concepita senza peccato originale, prega per noi.\nRegina assunta in cielo, prega per noi.\nRegina del santissimo Rosario, prega per noi.\nRegina della pace, prega per noi.\nAgnello di Dio, che togli i peccati del mondo, perdonaci, o Signore.\nAgnello di Dio, che togli i peccati del mondo, ascoltaci, o Signore.\nAgnello di Dio, che togli i peccati del mondo, abbi pietà di noi.\nV. Prega per noi, santa Madre di Dio.\nR. Perché siamo resi degni delle promesse di Cristo.\nPreghiamo: O Dio, il cui Figlio unigenito, con la sua vita, morte e risurrezione, ci ha acquistato i premi della vita eterna, concedi a noi che meditiamo questi misteri nel santissimo Rosario della Beata Vergine Maria, di imitare ciò che contengono e conseguire ciò che promettono. Per Cristo nostro Signore. Amen."
+    },
+    "apostles_creed": {
+      "title": "Credo degli Apostoli",
+      "text": "Io credo in Dio, Padre onnipotente, creatore del cielo e della terra; e in Gesù Cristo, suo unico Figlio, nostro Signore, il quale fu concepito di Spirito Santo, nacque da Maria Vergine, patì sotto Ponzio Pilato, fu crocifisso, morì e fu sepolto; discese agli inferi; il terzo giorno risuscitò da morte; salì al cielo, siede alla destra di Dio Padre onnipotente; di là verrà a giudicare i vivi e i morti. Credo nello Spirito Santo, la santa Chiesa cattolica, la comunione dei santi, la remissione dei peccati, la risurrezione della carne, la vita eterna. Amen."
+    }
+  },
+  "extra_prayers": []
+}

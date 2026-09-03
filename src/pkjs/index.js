@@ -249,26 +249,15 @@ function buildLangListString() {
 }
 
 // ── Settings delivery ─────────────────────────────────────────────────────────
-
-function sendSettingsAndLangList() {
-  var payload = {};
-
-  // Copy Clay settings into payload (may fail on first launch before settings saved)
-  try {
-    var settings = clay.getSettings();
-    Object.keys(settings).forEach(function(k) {
-      payload[k] = settings[k];
-    });
-  } catch(e) {
-    console.log('Clay getSettings not available yet, sending LangList only');
-  }
-
-  // Always append language list
-  payload['LangList'] = buildLangListString();
-
-  Pebble.sendAppMessage(payload,
-    function() { console.log('Settings+LangList sent OK'); },
-    function(e) { console.error('Settings send failed: ' + JSON.stringify(e)); }
+// Real settings delivery (phone → watch, on Save) is handled by Clay itself: it
+// registers its own 'webviewclosed' listener (autoHandleEvents, on by default) and
+// sends the saved values via Pebble.sendAppMessage(self.getSettings(e.response), ...)
+// before our own 'webviewclosed' listener below even runs. All this function needs to
+// send is the language list, on both 'ready' and 'webviewclosed'.
+function sendLangList() {
+  Pebble.sendAppMessage({ 'LangList': buildLangListString() },
+    function() { console.log('LangList sent OK'); },
+    function(e) { console.error('LangList send failed: ' + JSON.stringify(e)); }
   );
 }
 
@@ -413,9 +402,18 @@ var KEY_READINGS_REQUEST = 10011;
 var KEY_READINGS_TITLE   = 10012;
 var KEY_READINGS_TEXT    = 10013;
 var KEY_PING_REQUEST     = 10015;
+var KEY_SETTING_LANGUAGE     = 10000;
+var KEY_SETTING_AUTO_ADVANCE = 10001;
+var KEY_SETTING_THEME        = 10002;
+var KEY_SETTING_FATIMA       = 10003;
+var KEY_SETTING_VIBRATION    = 10004;
+var KEY_SETTING_FONT_SIZE    = 10014;
+var KEY_SETTING_ROSARY_MODE  = 10017;
+var KEY_SETTING_DARK_PRAYING = 10018;
 var KEY_READINGS_SECTION = 10019;
 var KEY_PRAYER_REQUEST   = 10022;
 var KEY_PRAYER_LANG      = 10023;
+var KEY_CHROME_REQUEST   = 10027;
 
 // ── Prayer serving (language packs) ──────────────────────────────────────────
 /** Raw parsed pack JSON per language code (loadPack() returns a serialised blob for the
@@ -500,44 +498,139 @@ function handlePrayerRequest(prayerId, langCode) {
   }
 }
 
-// ── Daily Readings (Universalis) ──────────────────────────────────────────────
-// Fetches Mass readings from universalis.com for a YYYYMMDD date string.
-// API: https://universalis.com/Europe.England.Westminster/YYYYMMDD/jsonpmass.js
-// Returns JSONP: universalisCallback({...}); — we strip the wrapper and parse the JSON.
-// Readings/Psalm/Gospel each come back as a single object (not an array!) under
-// Mass_R1 (first reading), Mass_R2 (second reading, Sundays/solemnities only),
-// Mass_Ps (psalm), and Mass_G (gospel) — verified against a live response.
-// Sends ReadingsTitle + ReadingsText to the watch (each max 512B due to message limit).
+// ── Chrome strings (menus/tracker/readings-menu labels, v1.3.0+) ─────────────
+// Batch reply to a ChromeRequest: one delimited string carrying CHROME_COUNT fields in
+// the exact fixed order src/c/lang_pack.c's prv_chrome()/CHROME_* indices expect. Unlike
+// individual prayer requests (one at a time, matching the Reader's "open one thing"
+// flow), menus need every label available at once with no loading state to show, so
+// this is a single request/response covering everything.
+var CHROME_DELIM = '\x1f';
 
-function decodeHtmlEntities(str) {
-  return str
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ')
-    // Universalis uses hex numeric entities for typographic punctuation (curly quotes,
-    // dashes, ellipsis); map the common ones to plain ASCII since Pebble's system fonts
-    // don't reliably cover those Unicode code points.
-    .replace(/&#x201[89];/gi, "'")
-    .replace(/&#x201[cd];/gi, '"')
-    .replace(/&#x201[34];/gi, '-')
-    .replace(/&#x2026;/gi, '...')
-    // Decimal numeric entities
-    .replace(/&#(\d+);/g, function(m, d) {
-      return String.fromCharCode(parseInt(d, 10));
-    })
-    // Any other hex numeric entities (fallback — may not render on Pebble's font)
-    .replace(/&#x([0-9a-f]+);/gi, function(m, h) {
-      return String.fromCharCode(parseInt(h, 16));
-    });
+/**
+ * Build the ChromeResponse payload string for a language, or null if the pack can't be
+ * loaded (caller should not send a response in that case — the watch just keeps
+ * whatever it already had, falling back to English).
+ */
+function buildChromeResponse(langCode) {
+  var pack = loadPackJson(langCode);
+  if (!pack) {
+    console.error('buildChromeResponse: no pack for ' + langCode);
+    return null;
+  }
+
+  var ui = pack.ui || {};
+  var days = ui.days || [];
+  var fields = [];
+
+  // 0-7: same order as LANG_UI_* in src/c/lang_pack.h
+  fields.push(ui.introduction || '', ui.conclusion || '', ui.pause_reflection || '',
+              ui.resume || '', ui.today_mystery || '', ui.rosary || '',
+              ui.prayer_drawer || '', ui.all_rosary_prayers || '');
+  // 8-14: days[0..6]
+  for (var d = 0; d < 7; d++) fields.push(days[d] || '');
+
+  // 15-18 / 19-22: mystery family name / short, MYSTERY_FAMILY_KEYS order
+  MYSTERY_FAMILY_KEYS.forEach(function(fam) {
+    var m = (pack.mysteries && pack.mysteries[fam]) || {};
+    fields.push(m.name || '');
+  });
+  MYSTERY_FAMILY_KEYS.forEach(function(fam) {
+    var m = (pack.mysteries && pack.mysteries[fam]) || {};
+    fields.push(m.short || '');
+  });
+
+  // 23-32: fixed prayer titles, PRAYER_TYPE_KEYS order with the null (announce_mystery)
+  // entry skipped — matches lang_prayer_title()'s CHROME_PRAYER_TITLE_BASE offset math.
+  PRAYER_TYPE_KEYS.forEach(function(key) {
+    if (!key) return;
+    var p = (pack.prayers && pack.prayers[key]) || {};
+    fields.push(p.title || '');
+  });
+
+  // 33-44: chrome-only fields with no other home in the schema
+  fields.push(
+    ui.daily_readings || '', ui.settings || '', ui.jump_to || '', ui.rosary_complete || '',
+    ui.praying || '', ui.choose_day || '', ui.today || '',
+    ui.reading_1 || '', ui.reading_psalm || '', ui.reading_2 || '',
+    ui.reading_ga || '', ui.reading_gospel || ''
+  );
+
+  // 45-72: Settings menu strings (CS_* order in src/c/lang_pack.h — must match exactly)
+  fields.push(
+    ui.settings_appearance || '', ui.settings_about || '',
+    ui.settings_appearance_sub || '', ui.settings_praying_sub || '',
+    ui.settings_version || '',
+    ui.settings_language || '', ui.settings_theme || '', ui.settings_text_size || '',
+    ui.settings_beads || '',
+    ui.theme_dark || '', ui.theme_light || '', ui.theme_color || '',
+    ui.font_small || '', ui.font_medium || '', ui.font_large || '',
+    ui.settings_auto_advance || '', ui.value_off || '', ui.value_on || '',
+    ui.auto_next || '', ui.auto_next_open || '',
+    ui.settings_fatima || '', ui.settings_vibration || '', ui.vib_low || '', ui.vib_high || '',
+    ui.settings_rosary_mode || '', ui.mode_traditional || '', ui.mode_complete || '',
+    ui.settings_dark_praying || ''
+  );
+
+  return fields.join(CHROME_DELIM);
 }
 
-function stripHtml(str) {
-  // Remove all HTML tags
-  return str.replace(/<[^>]*>/g, '');
+/** Handle a ChromeRequest: build and send the ChromeResponse for the current language. */
+function handleChromeRequest(langCode) {
+  var payload = buildChromeResponse(langCode);
+  if (!payload) return;
+  console.log('Chrome response for ' + langCode + ': ' + payload.length + ' bytes');
+  Pebble.sendAppMessage(
+    { 'ChromeResponse': payload },
+    function() { console.log('ChromeResponse sent OK'); },
+    function(e) { console.error('ChromeResponse send failed: ' + JSON.stringify(e)); }
+  );
 }
+
+// ── Daily Readings ─────────────────────────────────────────────────────────────
+// Evangelizo.org serves every language the watch supports (see EVANGELIZO_LANG below,
+// which now covers all 7 — including English via its "AM" code and Latin's absence
+// worked around by falling back to English, since Evangelizo has no Latin lectionary).
+// Universalis — the original, English-only source — is DISABLED (commented out below,
+// not deleted) in favor of routing everything through one source. To revert to
+// Universalis for English specifically, restore fetchUniversalis()/fetchViaJsonp()/
+// decodeHtmlEntities()/stripHtml() below and branch on langCode in fetchReadings()
+// again, the way this file did before this change.
+//
+// onSuccess(normalized) from the active fetcher gets { day: string, sections: [
+// {text}|null, ... 5 entries ] }, index-aligned to READINGS_SECTIONS below (1st Reading,
+// Psalm, 2nd Reading, Gospel Acclamation, Gospel). Cache key includes the language,
+// since the same date can be fetched in different languages within one session.
+
+// ── DISABLED: Universalis (English-only source, superseded by Evangelizo above) ──
+// function decodeHtmlEntities(str) {
+//   return str
+//     .replace(/&amp;/g, '&')
+//     .replace(/&lt;/g, '<')
+//     .replace(/&gt;/g, '>')
+//     .replace(/&quot;/g, '"')
+//     .replace(/&#39;/g, "'")
+//     .replace(/&nbsp;/g, ' ')
+//     // Universalis uses hex numeric entities for typographic punctuation (curly quotes,
+//     // dashes, ellipsis); map the common ones to plain ASCII since Pebble's system fonts
+//     // don't reliably cover those Unicode code points.
+//     .replace(/&#x201[89];/gi, "'")
+//     .replace(/&#x201[cd];/gi, '"')
+//     .replace(/&#x201[34];/gi, '-')
+//     .replace(/&#x2026;/gi, '...')
+//     // Decimal numeric entities
+//     .replace(/&#(\d+);/g, function(m, d) {
+//       return String.fromCharCode(parseInt(d, 10));
+//     })
+//     // Any other hex numeric entities (fallback — may not render on Pebble's font)
+//     .replace(/&#x([0-9a-f]+);/gi, function(m, h) {
+//       return String.fromCharCode(parseInt(h, 16));
+//     });
+// }
+//
+// function stripHtml(str) {
+//   // Remove all HTML tags
+//   return str.replace(/<[^>]*>/g, '');
+// }
 
 // Daily Readings request timeout. The emulator's XHR runs on the dev machine's own network
 // stack; on real hardware it runs inside the phone's companion app over the phone's
@@ -548,102 +641,259 @@ function stripHtml(str) {
 // for why.
 var READINGS_XHR_TIMEOUT_MS = 15000;
 
-// Universalis serves its JSONP payload without an Access-Control-Allow-Origin header
-// (verified against a live response), so in any CORS-enforcing JS environment — such as
-// the WebView the phone's companion app runs pkjs in — a cross-origin XMLHttpRequest is
-// blocked by the browser (onerror, status=0) even though the phone reached the server
-// fine. The simulator's Node-based pkjs enforces no CORS, which is why XHR works there
-// but not on real hardware. A <script> tag is exempt from CORS, and jsonpmass.js is a
-// genuine JSONP endpoint that calls universalisCallback({...}) — so when a DOM is
-// available we can always fall back to classic JSONP script injection.
-function fetchViaJsonp(url, timeoutMs, onSuccess, onError) {
-  var done = false;
-  var timeoutHandle;
-  var script = document.createElement('script');
+// // Universalis serves its JSONP payload without an Access-Control-Allow-Origin header
+// // (verified against a live response), so in any CORS-enforcing JS environment — such as
+// // the WebView the phone's companion app runs pkjs in — a cross-origin XMLHttpRequest is
+// // blocked by the browser (onerror, status=0) even though the phone reached the server
+// // fine. The simulator's Node-based pkjs enforces no CORS, which is why XHR works there
+// // but not on real hardware. A <script> tag is exempt from CORS, and jsonpmass.js is a
+// // genuine JSONP endpoint that calls universalisCallback({...}) — so when a DOM is
+// // available we can always fall back to classic JSONP script injection.
+// function fetchViaJsonp(url, timeoutMs, onSuccess, onError) {
+//   var done = false;
+//   var timeoutHandle;
+//   var script = document.createElement('script');
+//
+//   function finish(fn, arg) {
+//     if (done) return;
+//     done = true;
+//     clearTimeout(timeoutHandle);
+//     // Neutralise the fixed-name global callback and drop the script node.
+//     window.universalisCallback = function() {};
+//     if (script.parentNode) script.parentNode.removeChild(script);
+//     fn(arg);
+//   }
+//
+//   window.universalisCallback = function(data) { finish(onSuccess, data); };
+//   timeoutHandle = setTimeout(function() { finish(onError, 'timeout'); }, timeoutMs);
+//
+//   script.onerror = function() { finish(onError, 'script load error'); };
+//   script.src = url;
+//   (document.head || document.documentElement).appendChild(script);
+// }
 
-  function finish(fn, arg) {
-    if (done) return;
-    done = true;
-    clearTimeout(timeoutHandle);
-    // Neutralise the fixed-name global callback and drop the script node.
-    window.universalisCallback = function() {};
-    if (script.parentNode) script.parentNode.removeChild(script);
-    fn(arg);
-  }
-
-  window.universalisCallback = function(data) { finish(onSuccess, data); };
-  timeoutHandle = setTimeout(function() { finish(onError, 'timeout'); }, timeoutMs);
-
-  script.onerror = function() { finish(onError, 'script load error'); };
-  script.src = url;
-  (document.head || document.documentElement).appendChild(script);
-}
-
-// Parsed Universalis JSON per YYYYMMDD date — the watch's new menu flow asks once for
-// the day's index (title + availability) and then once per reading the user opens, so
-// each day is fetched from the network exactly once.
+// Normalized-and-cached readings per "YYYYMMDD|langCode" — the watch's menu flow asks
+// once for the day's index (title + availability) and then once per reading the user
+// opens, so each day+language combination is fetched from the network exactly once.
 var readingsCache = {};
 
 // Reading sections in protocol + liturgical order. The array index IS the protocol
 // section id sent in ReadingsSection, and bit (1 << index) is set in ReadingsAvail —
 // must match READINGS_SECTION_COUNT / s_reading_section_labels in src/c/window_menu.c.
-// `response` marks sections whose <i> tags denote the congregation's response
-// (psalm response / Alleluia), rendered as an "R: " prefix like Catholic-Daily does.
 var READINGS_SECTIONS = [
-  { field: 'Mass_R1', label: '1st Reading',  response: false },
-  { field: 'Mass_Ps', label: 'Psalm',        response: true  },
-  { field: 'Mass_R2', label: '2nd Reading',  response: false },
-  { field: 'Mass_GA', label: 'Gospel Accl.', response: true  },
-  { field: 'Mass_G',  label: 'Gospel',       response: false },
+  { label: '1st Reading' },
+  { label: 'Psalm' },
+  { label: '2nd Reading' },
+  { label: 'Gospel Accl.' },
+  { label: 'Gospel' },
 ];
 
 /**
- * Fetch and parse the Universalis JSONP payload for a date, with caching.
- * onSuccess(json) gets the parsed object; onFail(shortTitle, longText) gets a
- * watch-displayable error pair. Network strategy is unchanged from v1.1.6: XHR driven
- * by onreadystatechange with a manual timeout, falling back to CORS-exempt JSONP
- * script injection when the XHR is blocked (see fetchViaJsonp above).
+ * Evangelizo's own language codes, keyed by our language codes. Covers all 7 app
+ * languages (verified live against feed.evangelizo.org, Sept 2026):
+ *   es/fr/it/de → SP/FR/IT/DE, Evangelizo's own text in that language.
+ *   en-us, en-trad → AM (Evangelizo's "american-us" code) — both map to the same
+ *     English text; readings aren't part of the traditional/modern prayer-wording
+ *     split this app makes for prayers, so there's nothing to distinguish here.
+ *   la → also AM. Evangelizo has no Latin lectionary (confirmed against its full
+ *     documented language list — no "LA" or equivalent). Evangelizo does offer a "TRA"
+ *     code, but that's the Roman EXTRAORDINARY FORM calendar (different saints,
+ *     different daily reading assignments, different content-code set entirely, not
+ *     just different wording of the same modern-calendar text) — a real liturgical
+ *     choice beyond what this app's "la" setting has ever meant, so it's deliberately
+ *     not used here. English is the least-wrong fallback for a language with no
+ *     lectionary of its own.
  */
-function fetchUniversalis(dateStr, onSuccess, onFail) {
-  if (readingsCache[dateStr]) {
-    onSuccess(readingsCache[dateStr]);
-    return;
-  }
+var EVANGELIZO_LANG = {
+  'en-us': 'AM', 'en-trad': 'AM', 'la': 'AM',
+  'es': 'SP', 'fr': 'FR', 'it': 'IT', 'de': 'DE',
+};
 
-  var url = 'https://universalis.com/Europe.England.Westminster/' + dateStr + '/jsonpmass.js';
+// /**
+//  * Fetch and parse the Universalis JSONP payload for a date.
+//  * onSuccess(normalized) gets { day, sections }; onFail(shortTitle, longText) gets a
+//  * watch-displayable error pair. Network strategy unchanged from v1.1.6: XHR driven by
+//  * onreadystatechange with a manual timeout, falling back to CORS-exempt JSONP script
+//  * injection when the XHR is blocked (see fetchViaJsonp above) — Universalis serves no
+//  * Access-Control-Allow-Origin header at all, which is why that fallback exists.
+//  */
+// function fetchUniversalis(dateStr, onSuccess, onFail) {
+//   var url = 'https://universalis.com/Europe.England.Westminster/' + dateStr + '/jsonpmass.js';
+//   console.log('Fetching readings from: ' + url);
+//
+//   // Universalis wraps the congregation's response in <i>...</i>; an "R: " prefix keeps
+//   // that structure once tags are stripped, matching Catholic-Daily's convention.
+//   function section(json, field, isResponse) {
+//     var s = json[field];
+//     if (!s || !s.text) return null;
+//     var raw = s.text;
+//     if (isResponse) raw = raw.replace(/<i>/gi, 'R: ');
+//     var parts = [];
+//     if (s.source)  parts.push(decodeHtmlEntities(stripHtml(s.source)));
+//     if (s.heading) parts.push(decodeHtmlEntities(stripHtml(s.heading)));
+//     parts.push(decodeHtmlEntities(stripHtml(raw)));
+//     return { text: parts.join('\n\n') };
+//   }
+//
+//   function normalize(json) {
+//     var day = dateStr.substring(4, 6) + '/' + dateStr.substring(6, 8) + '/' + dateStr.substring(0, 4);
+//     if (json.day) day = decodeHtmlEntities(stripHtml(json.day)) || day;
+//     return {
+//       day: day,
+//       sections: [
+//         section(json, 'Mass_R1', false),
+//         section(json, 'Mass_Ps', true),
+//         section(json, 'Mass_R2', false),
+//         section(json, 'Mass_GA', true),
+//         section(json, 'Mass_G',  false),
+//       ],
+//     };
+//   }
+//
+//   // The XHR either got no response or was blocked (a CORS block also lands here with
+//   // status=0). If a DOM is available, retry via JSONP script injection, which is exempt
+//   // from CORS; only report failure when that path fails too (or no DOM exists).
+//   function handleXhrFailure(why) {
+//     if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+//       console.log('Readings XHR failed (' + why + '), falling back to JSONP script injection');
+//       fetchViaJsonp(url, READINGS_XHR_TIMEOUT_MS, function(json) { onSuccess(normalize(json)); },
+//         function(reason) {
+//           console.error('Readings JSONP fallback failed: ' + reason);
+//           onFail('Network Error',
+//                  'Could not reach universalis.com (XHR: ' + why + '; JSONP: ' + reason +
+//                  '). Check the phone\'s internet connection (WiFi/cellular data).');
+//         });
+//     } else {
+//       console.error('Readings fetch failed (' + why + '), no DOM for JSONP fallback');
+//       onFail('Network Error',
+//              'Could not reach universalis.com (' + why + '). This can mean no internet ' +
+//              'connection on the phone, or the request was blocked.');
+//     }
+//   }
+//
+//   var xhr = new XMLHttpRequest();
+//   var done = false;
+//   var timeoutHandle;
+//
+//   // Ensures exactly one outcome is ever reported for this request, regardless of which
+//   // event fires (or races) below.
+//   function finish(fn, arg) {
+//     if (done) return;
+//     done = true;
+//     clearTimeout(timeoutHandle);
+//     fn(arg);
+//   }
+//
+//   timeoutHandle = setTimeout(function() {
+//     finish(handleXhrFailure, 'timeout after ' + (READINGS_XHR_TIMEOUT_MS / 1000) + 's');
+//   }, READINGS_XHR_TIMEOUT_MS);
+//
+//   xhr.open('GET', url);
+//   // Driven by onreadystatechange/readyState===4 rather than onload/onerror/xhr.timeout:
+//   // those rely on load-event support that PebbleKit JS's on-device XHR implementation
+//   // (distinct from the simulator's Node-based one) may not fire reliably. onreadystatechange
+//   // is the older, more universally-supported XHR signal — this mirrors the approach used by
+//   // Pebble.js's own bundled ajax helper. onerror is kept as a belt-and-suspenders fallback;
+//   // finish()'s done-guard makes it safe if both somehow fire.
+//   xhr.onreadystatechange = function() {
+//     if (xhr.readyState !== 4) return;
+//     finish(function() {
+//       if (xhr.status === 0) {
+//         handleXhrFailure('status=0, blocked or unreachable');
+//       } else if (xhr.status >= 200 && xhr.status < 300) {
+//         // Response is JSONP like: universalisCallback({...}); — strip the wrapper.
+//         var raw = xhr.responseText;
+//         var start = raw.indexOf('{');
+//         var end   = raw.lastIndexOf('}');
+//         try {
+//           if (start < 0 || end < 0) throw new Error('No JSON found');
+//           onSuccess(normalize(JSON.parse(raw.substring(start, end + 1))));
+//         } catch(e) {
+//           console.error('Readings parse error: ' + e);
+//           onFail('Parse Error', '' + e + '\n\nURL: ' + url);
+//         }
+//       } else {
+//         console.error('Readings fetch failed: HTTP ' + xhr.status);
+//         onFail('HTTP Error ' + xhr.status,
+//                'Server returned status ' + xhr.status + ' for:\n' + url);
+//       }
+//     });
+//   };
+//   xhr.onerror = function() { finish(handleXhrFailure, 'connection error'); };
+//   xhr.send();
+// }
+
+/**
+ * Fetch and parse the Evangelizo XML feed for a date, in the given Evangelizo language
+ * code (already mapped via EVANGELIZO_LANG). onSuccess(normalized) gets { day, sections
+ * }; onFail(shortTitle, longText) gets a watch-displayable error pair.
+ *
+ * Network strategy: plain XHR via onreadystatechange + manual timeout, same pattern as
+ * fetchUniversalis for consistency, but WITHOUT the JSONP fallback — Evangelizo serves
+ * `Access-Control-Allow-Origin: *` (verified live, Sept 2026), so a cross-origin XHR
+ * isn't CORS-blocked the way Universalis' is, and a status=0 here means a genuine
+ * network failure rather than a same-origin-policy block.
+ *
+ * The feed returns plain XML with CDATA-wrapped fields (no JSON, no JSONP callback) —
+ * extractCdata() below does simple regex extraction rather than pulling in a full XML
+ * parser, which is unnecessary for a handful of known, flat, non-nested tag names.
+ */
+function fetchEvangelizo(dateStr, evangelizoLang, onSuccess, onFail) {
+  var url = 'https://feed.evangelizo.org/v2/reader.php?date=' + dateStr +
+            '&lang=' + evangelizoLang + '&type=xml';
   console.log('Fetching readings from: ' + url);
 
-  function succeed(json) {
-    readingsCache[dateStr] = json;
-    onSuccess(json);
+  function extractCdata(xml, tag) {
+    var m = new RegExp('<' + tag + '><!\\[CDATA\\[([\\s\\S]*?)\\]\\]></' + tag + '>').exec(xml);
+    return m ? m[1] : '';
   }
 
-  // The XHR either got no response or was blocked (a CORS block also lands here with
-  // status=0). If a DOM is available, retry via JSONP script injection, which is exempt
-  // from CORS; only report failure when that path fails too (or no DOM exists).
-  function handleXhrFailure(why) {
-    if (typeof document !== 'undefined' && typeof window !== 'undefined') {
-      console.log('Readings XHR failed (' + why + '), falling back to JSONP script injection');
-      fetchViaJsonp(url, READINGS_XHR_TIMEOUT_MS, succeed, function(reason) {
-        console.error('Readings JSONP fallback failed: ' + reason);
-        onFail('Network Error',
-               'Could not reach universalis.com (XHR: ' + why + '; JSONP: ' + reason +
-               '). Check the phone\'s internet connection (WiFi/cellular data).');
-      });
-    } else {
-      console.error('Readings fetch failed (' + why + '), no DOM for JSONP fallback');
-      onFail('Network Error',
-             'Could not reach universalis.com (' + why + '). This can mean no internet ' +
-             'connection on the phone, or the request was blocked.');
-    }
+  // Evangelizo's text uses real Unicode punctuation directly (curly quotes, guillemets,
+  // em/en dashes, ellipsis) rather than HTML entities — verified against live responses,
+  // with no embedded HTML tags at all. Pebble's system fonts don't reliably render those
+  // glyphs (the same lesson decodeHtmlEntities() above exists to address for
+  // Universalis' output), so normalize to ASCII equivalents here instead; there are no
+  // entities to decode, only Unicode punctuation to replace.
+  function normalizePunctuation(str) {
+    return str
+      .replace(/[‘’]/g, "'")   // curly single quotes
+      .replace(/[“”]/g, '"')   // curly double quotes
+      .replace(/[«»]/g, '"')   // guillemets
+      .replace(/[–—]/g, '-')   // en/em dash
+      .replace(/…/g, '...');        // ellipsis
+  }
+
+  function section(xml, textTag, citeTag) {
+    var text = extractCdata(xml, textTag);
+    if (!text || !text.trim()) return null;
+    var cite = extractCdata(xml, citeTag).trim();
+    var parts = [];
+    if (cite) parts.push(normalizePunctuation(cite));
+    parts.push(normalizePunctuation(text));
+    return { text: parts.join('\n\n') };
+  }
+
+  function normalize(xml) {
+    var liturgicT = extractCdata(xml, 'litugic_t').trim();
+    var saint = extractCdata(xml, 'saint').trim();
+    var day = liturgicT || saint ||
+      (dateStr.substring(4, 6) + '/' + dateStr.substring(6, 8) + '/' + dateStr.substring(0, 4));
+    return {
+      day: normalizePunctuation(day),
+      sections: [
+        section(xml, 'reading_text1', 'reading_text1_st'),
+        section(xml, 'reading_text2', 'reading_text2_st'),
+        section(xml, 'reading_text3', 'reading_text3_st'),
+        null,  // Gospel Acclamation: not present in Evangelizo's feed (no content code for it)
+        section(xml, 'reading_gospel', 'reading_gospel_st'),
+      ],
+    };
   }
 
   var xhr = new XMLHttpRequest();
   var done = false;
   var timeoutHandle;
 
-  // Ensures exactly one outcome is ever reported for this request, regardless of which
-  // event fires (or races) below.
   function finish(fn, arg) {
     if (done) return;
     done = true;
@@ -652,73 +902,78 @@ function fetchUniversalis(dateStr, onSuccess, onFail) {
   }
 
   timeoutHandle = setTimeout(function() {
-    finish(handleXhrFailure, 'timeout after ' + (READINGS_XHR_TIMEOUT_MS / 1000) + 's');
+    finish(function() {
+      onFail('Network Error',
+             'No response from feed.evangelizo.org within ' +
+             (READINGS_XHR_TIMEOUT_MS / 1000) + 's. Check the phone\'s internet connection.');
+    });
   }, READINGS_XHR_TIMEOUT_MS);
 
   xhr.open('GET', url);
-  // Driven by onreadystatechange/readyState===4 rather than onload/onerror/xhr.timeout:
-  // those rely on load-event support that PebbleKit JS's on-device XHR implementation
-  // (distinct from the simulator's Node-based one) may not fire reliably. onreadystatechange
-  // is the older, more universally-supported XHR signal — this mirrors the approach used by
-  // Pebble.js's own bundled ajax helper. onerror is kept as a belt-and-suspenders fallback;
-  // finish()'s done-guard makes it safe if both somehow fire.
   xhr.onreadystatechange = function() {
     if (xhr.readyState !== 4) return;
     finish(function() {
-      if (xhr.status === 0) {
-        handleXhrFailure('status=0, blocked or unreachable');
-      } else if (xhr.status >= 200 && xhr.status < 300) {
-        // Response is JSONP like: universalisCallback({...}); — strip the wrapper.
-        var raw = xhr.responseText;
-        var start = raw.indexOf('{');
-        var end   = raw.lastIndexOf('}');
+      if (xhr.status >= 200 && xhr.status < 300) {
         try {
-          if (start < 0 || end < 0) throw new Error('No JSON found');
-          succeed(JSON.parse(raw.substring(start, end + 1)));
+          onSuccess(normalize(xhr.responseText));
         } catch(e) {
-          console.error('Readings parse error: ' + e);
+          console.error('Evangelizo parse error: ' + e);
           onFail('Parse Error', '' + e + '\n\nURL: ' + url);
         }
       } else {
-        console.error('Readings fetch failed: HTTP ' + xhr.status);
-        onFail('HTTP Error ' + xhr.status,
-               'Server returned status ' + xhr.status + ' for:\n' + url);
+        console.error('Evangelizo fetch failed: HTTP ' + xhr.status +
+                       (xhr.status === 0 ? ' (blocked or unreachable)' : ''));
+        onFail(xhr.status === 0 ? 'Network Error' : ('HTTP Error ' + xhr.status),
+               'Could not reach feed.evangelizo.org (status=' + xhr.status + ') for:\n' + url);
       }
     });
   };
-  xhr.onerror = function() { finish(handleXhrFailure, 'connection error'); };
+  xhr.onerror = function() { finish(function() { onFail('Network Error', 'Connection error reaching feed.evangelizo.org.'); }); };
   xhr.send();
 }
 
-/** The day/saint header line from a parsed Universalis object (capped for the watch). */
-function readingsDayTitle(json, dateStr) {
-  var title = dateStr.substring(4, 6) + '/' + dateStr.substring(6, 8) + '/' +
-              dateStr.substring(0, 4);
-  if (json.day) title = decodeHtmlEntities(stripHtml(json.day)) || title;
-  if (title.length > 60) title = title.substring(0, 57) + '...';
-  return title;
+/**
+ * Fetch readings for a date in a given watch language code, dispatching to whichever
+ * source covers that language (see the module comment above), with per-day-per-language
+ * caching. onSuccess(normalized) gets { day, sections }.
+ */
+function fetchReadings(dateStr, langCode, onSuccess, onFail) {
+  var cacheKey = dateStr + '|' + langCode;
+  if (readingsCache[cacheKey]) {
+    onSuccess(readingsCache[cacheKey]);
+    return;
+  }
+  function cacheAndSucceed(normalized) {
+    readingsCache[cacheKey] = normalized;
+    onSuccess(normalized);
+  }
+
+  // EVANGELIZO_LANG now covers all 7 app languages, so this always resolves — the
+  // Universalis fallback that used to live in this else branch is disabled (see the
+  // module comment above); 'en-us' defaults to it if somehow an unknown langCode
+  // arrives (payloadValue() upstream already defaults missing PrayerLang to 'en-us').
+  var evangelizoLang = EVANGELIZO_LANG[langCode] || EVANGELIZO_LANG['en-us'];
+  fetchEvangelizo(dateStr, evangelizoLang, cacheAndSucceed, onFail);
 }
 
-/** Availability bitmask: bit (1 << i) set when READINGS_SECTIONS[i] has text. */
-function readingsAvailMask(json) {
+/** Availability bitmask: bit (1 << i) set when normalized.sections[i] is non-null. */
+function readingsAvailMask(normalized) {
   var mask = 0;
-  for (var i = 0; i < READINGS_SECTIONS.length; i++) {
-    var sec = json[READINGS_SECTIONS[i].field];
-    if (sec && sec.text) mask |= (1 << i);
+  for (var i = 0; i < normalized.sections.length; i++) {
+    if (normalized.sections[i]) mask |= (1 << i);
   }
   return mask;
 }
 
 /**
  * Handle a Daily Readings index request: reply with the day/saint title and the
- * availability bitmask for the date's readings.
+ * availability bitmask for the date's readings, in the watch's current language.
  */
-function handleReadingsIndexRequest(dateStr) {
-  fetchUniversalis(dateStr, function(json) {
-    var payload = {
-      'ReadingsDay':   readingsDayTitle(json, dateStr),
-      'ReadingsAvail': readingsAvailMask(json),
-    };
+function handleReadingsIndexRequest(dateStr, langCode) {
+  fetchReadings(dateStr, langCode, function(normalized) {
+    var day = normalized.day;
+    if (day.length > 60) day = day.substring(0, 57) + '...';
+    var payload = { 'ReadingsDay': day, 'ReadingsAvail': readingsAvailMask(normalized) };
     console.log('Readings index ready: ' + JSON.stringify(payload));
     Pebble.sendAppMessage(payload,
       function() { console.log('Readings index sent OK'); },
@@ -733,11 +988,9 @@ function handleReadingsIndexRequest(dateStr) {
 
 /**
  * Handle a request for one reading section: reply with ReadingsTitle (the section
- * label) and ReadingsText (scripture reference + processed text). In response-marked
- * sections (Psalm, Gospel Acclamation) Universalis wraps the congregation's response
- * in <i>...</i>; an "R: " prefix keeps that structure once tags are stripped.
+ * label) and ReadingsText (already fully processed by the source-specific normalizer).
  */
-function handleReadingsSectionRequest(dateStr, sectionId) {
+function handleReadingsSectionRequest(dateStr, sectionId, langCode) {
   var secDef = READINGS_SECTIONS[sectionId];
   if (!secDef) {
     Pebble.sendAppMessage({ 'ReadingsTitle': 'Error',
@@ -745,22 +998,15 @@ function handleReadingsSectionRequest(dateStr, sectionId) {
     return;
   }
 
-  fetchUniversalis(dateStr, function(json) {
-    var sec = json[secDef.field];
-    if (!sec || !sec.text) {
+  fetchReadings(dateStr, langCode, function(normalized) {
+    var sec = normalized.sections[sectionId];
+    if (!sec) {
       Pebble.sendAppMessage({ 'ReadingsTitle': secDef.label,
                               'ReadingsText': 'This reading is not available for the selected day.' });
       return;
     }
 
-    var raw = sec.text;
-    if (secDef.response) raw = raw.replace(/<i>/gi, 'R: ');
-
-    var parts = [];
-    if (sec.source)  parts.push(decodeHtmlEntities(stripHtml(sec.source)));
-    if (sec.heading) parts.push(decodeHtmlEntities(stripHtml(sec.heading)));
-    parts.push(decodeHtmlEntities(stripHtml(raw)));
-    var text = parts.join('\n\n');
+    var text = sec.text;
     if (text.length > 1800) text = text.substring(0, 1797) + '...';
 
     console.log('Reading section ' + sectionId + ' (' + secDef.label + ') text_len=' + text.length);
@@ -805,23 +1051,68 @@ Pebble.addEventListener('appmessage', function(e) {
     return;
   }
 
+  // Watch → phone settings sync: the watch sends its full current settings (on every
+  // launch/reconnect, and after any local change — see app_send_settings_to_phone() in
+  // main.c) using the SAME key names Clay uses phone→watch. This is the only direction
+  // that ever sends them from the watch, so SettingAutoAdvance's presence alone
+  // identifies this as a sync payload, not a request. We write the values into Clay's
+  // own settings storage (clay.setSettings()) rather than applying them here — that's
+  // what generateUrl() reads to pre-fill the config page on next open. Without this,
+  // Clay always opens showing whatever was last *saved on the phone*, so pressing Save
+  // without touching a field would silently revert a change made only on the watch
+  // (e.g. via the Settings menu, or the Rosary sub-menu's Praying shortcut).
+  var autoAdvanceVal = payloadValue(payload, 'SettingAutoAdvance', KEY_SETTING_AUTO_ADVANCE);
+  if (autoAdvanceVal !== undefined) {
+    var sync = {
+      'SettingLanguage':    String(payloadValue(payload, 'SettingLanguage', KEY_SETTING_LANGUAGE)),
+      'SettingAutoAdvance': String(autoAdvanceVal),
+      'SettingTheme':       String(payloadValue(payload, 'SettingTheme', KEY_SETTING_THEME)),
+      'SettingFatimaIncluded': !!payloadValue(payload, 'SettingFatimaIncluded', KEY_SETTING_FATIMA),
+      'SettingVibration':   String(payloadValue(payload, 'SettingVibration', KEY_SETTING_VIBRATION)),
+      'SettingRosaryMode':  String(payloadValue(payload, 'SettingRosaryMode', KEY_SETTING_ROSARY_MODE)),
+      'SettingFontSize':    String(payloadValue(payload, 'SettingFontSize', KEY_SETTING_FONT_SIZE)),
+    };
+    var darkPrayingVal = payloadValue(payload, 'SettingDarkPraying', KEY_SETTING_DARK_PRAYING);
+    if (darkPrayingVal !== undefined) sync['SettingDarkPraying'] = !!darkPrayingVal;
+
+    clay.setSettings(sync);
+    console.log('Applied watch settings sync to Clay storage: ' + JSON.stringify(sync));
+    return;
+  }
+
   // ReadingsRequest: without ReadingsSection it's an index request (day title +
   // availability bitmask for the new readings menu); with it, a single-section fetch.
+  // Carries PrayerLang (same field PrayerRequest/ChromeRequest use) so the Evangelizo
+  // request (see EVANGELIZO_LANG above) uses the right language regardless of
+  // settings-sync timing.
   var readingsVal = payloadValue(payload, 'ReadingsRequest', KEY_READINGS_REQUEST);
   if (readingsVal !== undefined) {
     var dateStr = String(readingsVal);
     var sectionVal = payloadValue(payload, 'ReadingsSection', KEY_READINGS_SECTION);
+    var readingsLang = payloadValue(payload, 'PrayerLang', KEY_PRAYER_LANG) || 'en-us';
     if (dateStr.length === 8) {
       if (sectionVal !== undefined) {
-        console.log('ReadingsRequest for date ' + dateStr + ' section ' + sectionVal);
-        setTimeout(function() { handleReadingsSectionRequest(dateStr, Number(sectionVal)); }, 100);
+        console.log('ReadingsRequest for date ' + dateStr + ' section ' + sectionVal + ' lang=' + readingsLang);
+        setTimeout(function() { handleReadingsSectionRequest(dateStr, Number(sectionVal), String(readingsLang)); }, 100);
       } else {
-        console.log('Readings index request for date: ' + dateStr);
-        setTimeout(function() { handleReadingsIndexRequest(dateStr); }, 100);
+        console.log('Readings index request for date: ' + dateStr + ' lang=' + readingsLang);
+        setTimeout(function() { handleReadingsIndexRequest(dateStr, String(readingsLang)); }, 100);
       }
     } else {
       console.error('ReadingsRequest with unexpected date value: ' + dateStr);
     }
+    return;
+  }
+
+  // ChromeRequest: watch wants the batch menu/tracker/readings-menu label blob for a
+  // language (only sent for non-English — English chrome is compiled into the watch
+  // app). Shares the PrayerLang field with PrayerRequest below (same semantics: language
+  // code for this fetch), distinguished by which of the two keys is present.
+  var chromeVal = payloadValue(payload, 'ChromeRequest', KEY_CHROME_REQUEST);
+  if (chromeVal !== undefined) {
+    var chromeLang = payloadValue(payload, 'PrayerLang', KEY_PRAYER_LANG) || 'en-us';
+    console.log('ChromeRequest lang=' + chromeLang);
+    setTimeout(function() { handleChromeRequest(String(chromeLang)); }, 100);
     return;
   }
 
@@ -892,7 +1183,7 @@ Pebble.addEventListener('appmessage', function(e) {
 Pebble.addEventListener('ready', function() {
   console.log('Catholic Rosary JS ready.');
   loadManifest();
-  sendSettingsAndLangList();
+  sendLangList();
 
   // Do NOT proactively push here — the watch will send PackRequest if it needs
   // a pack. Proactive push races with the settings message and gets dropped.
@@ -900,6 +1191,7 @@ Pebble.addEventListener('ready', function() {
 });
 
 Pebble.addEventListener('webviewclosed', function(e) {
-  // Clay settings saved — forward to watch and push updated lang list
-  sendSettingsAndLangList();
+  // Real settings were already sent by Clay's own webviewclosed listener (see
+  // sendLangList()'s comment) — just refresh the language list.
+  sendLangList();
 });

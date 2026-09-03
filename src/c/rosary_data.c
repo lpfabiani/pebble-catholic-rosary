@@ -161,13 +161,6 @@ void rosary_get_step(uint16_t seq_index, RosaryStep *out) {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-const char * const g_mystery_short_names[MYSTERY_COUNT] = {
-  /* MYSTERY_JOYFUL     */ "Joyful",
-  /* MYSTERY_SORROWFUL  */ "Sorrowful",
-  /* MYSTERY_GLORIOUS   */ "Glorious",
-  /* MYSTERY_LUMINOUS   */ "Luminous",
-};
-
 /**
  * @brief Return the MysteryType recommended for the current day of the week.
  * @details Traditional day-mystery mapping: Sun/Wed=Glorious, Mon/Sat=Joyful,

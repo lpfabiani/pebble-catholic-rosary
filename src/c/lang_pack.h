@@ -171,6 +171,132 @@ bool lang_prayer_fetch_in_flight(void);
 #define LANG_UI_PRAYER_DRAWER      6
 #define LANG_UI_ALL_ROSARY_PRAYERS 7
 
+// ── Chrome strings (v1.3.0+) ──────────────────────────────────────────────────
+// Menu/tracker/readings-menu chrome the watch batch-fetches from the phone once per
+// non-builtin language (see ChromeRequest/ChromeResponse below and
+// buildChromeResponse() in src/pkjs/index.js). Indices 0–32 below cover content that
+// already has a home elsewhere in the pack (ui.*/days/mystery family/short/fixed prayer
+// titles) but never had a fetch mechanism to serve it before this — see lang_ui(),
+// lang_mystery_family_name/short(), and lang_prayer_title() in lang_pack.c, which all
+// now check this cache first. Indices 33+ are genuinely new pack fields with no other
+// home, exposed only via lang_chrome_*() below.
+// 45-72: Settings menu strings (v1.3.0 follow-up) — deliberately deferred when chrome
+// strings first shipped, added once real testing showed the Settings menu was the one
+// remaining untranslated surface. See CHROME_SETTINGS_STR_BASE and
+// lang_chrome_settings_str() below.
+#define CHROME_COUNT 73
+// 0-7:  same order/meaning as LANG_UI_* above
+// 8-14: ui.days[0..6]
+// 15-18: mystery family name, MysteryType order (joyful,sorrowful,glorious,luminous)
+// 19-22: mystery family short, same order
+// 23-32: fixed prayer titles, PrayerType order with ANNOUNCE_MYSTERY skipped (see
+//        CHROME_PRAYER_TITLE_BASE below and its use in lang_prayer_title())
+#define CHROME_PRAYER_TITLE_BASE   23
+#define CHROME_DAILY_READINGS      33
+#define CHROME_SETTINGS            34
+#define CHROME_JUMP_TO             35
+#define CHROME_ROSARY_COMPLETE     36
+#define CHROME_PRAYING             37
+#define CHROME_CHOOSE_DAY          38
+#define CHROME_TODAY               39
+#define CHROME_READING_LABEL_BASE  40  /* +0..4: 1st Reading, Psalm, 2nd Reading, Gospel Accl., Gospel */
+
+// 45-72: Settings menu strings, indexed via CS_* local constants + lang_chrome_settings_str().
+// "Praying" (the category label) reuses CHROME_PRAYING above rather than a new field —
+// same word, same meaning. CW/CCW (bead direction, round-only) stays untranslated: a
+// niche cosmetic setting, not worth a schema field.
+#define CHROME_SETTINGS_STR_BASE 45
+#define CS_APPEARANCE        0   /* category label */
+#define CS_ABOUT             1   /* category label */
+#define CS_APPEARANCE_SUB    2   /* "Language, theme, size" */
+#define CS_PRAYING_SUB       3   /* "Advance, vibration..." */
+#define CS_VERSION_LABEL     4   /* "Version" (word only; APP_VERSION appended in C) */
+#define CS_LANGUAGE_ROW      5
+#define CS_THEME_ROW         6
+#define CS_TEXT_SIZE_ROW     7
+#define CS_BEADS_ROW         8
+#define CS_THEME_DARK        9
+#define CS_THEME_LIGHT       10
+#define CS_THEME_COLOR       11
+#define CS_FONT_SMALL        12
+#define CS_FONT_MEDIUM       13
+#define CS_FONT_LARGE        14
+#define CS_AUTO_ADVANCE_ROW  15
+#define CS_VALUE_OFF         16
+#define CS_VALUE_ON          17
+#define CS_AUTO_NEXT         18
+#define CS_AUTO_NEXT_OPEN    19
+#define CS_FATIMA_ROW        20
+#define CS_VIBRATION_ROW     21
+#define CS_VIB_LOW           22
+#define CS_VIB_HIGH          23
+#define CS_ROSARY_MODE_ROW   24
+#define CS_MODE_TRADITIONAL  25
+#define CS_MODE_COMPLETE     26
+#define CS_DARK_PRAYING_ROW  27
+#define CS_COUNT             28
+
+/**
+ * Return a localised Settings-menu string by CS_* index (always resident, falls back to
+ * the compiled-in English word/phrase). Kept as one indexed accessor rather than 28
+ * named wrappers, matching lang_ui()'s pattern.
+ */
+const char *lang_chrome_settings_str(int idx);
+
+/**
+ * Called by main.c when MESSAGE_KEY_ChromeResponse arrives: parses the "\x1f"-delimited
+ * string in place (CHROME_COUNT fields) and caches it for the currently selected
+ * language. A malformed/short response (wrong field count) is treated as failed — every
+ * accessor falls back to the compiled-in English string until a valid response arrives.
+ * On success, also persists the raw string to flash (see lang_chrome_load_from_persist())
+ * so the next app launch doesn't need a live round-trip to show the right language.
+ * No-op on aplite (no Reader, no non-builtin language support there).
+ */
+void lang_chrome_received(const char *raw);
+
+/**
+ * Load a previously-persisted chrome-strings blob for the CURRENT language, if one
+ * exists, so the very first menu build already shows translated text instead of a
+ * flash of the compiled-in English fallback. Called once from lang_pack_init(), before
+ * any window is built. No-ops silently (leaving the cache empty) if nothing is
+ * persisted, it's for a different language, or the data is malformed — the live
+ * ChromeRequest/Response round trip (app_request_chrome(), called shortly after) still
+ * runs regardless, both to cover that gap and to catch any pack updates. No-op on
+ * aplite.
+ */
+void lang_chrome_load_from_persist(void);
+
+/**
+ * Drop the cached chrome strings (called by lang_set_current() on every language
+ * change — the cache is also self-invalidating via a stored language-code comparison,
+ * this just frees the memory promptly). No-op on aplite.
+ */
+void lang_chrome_cache_invalidate(void);
+
+/** True once a valid ChromeResponse for the *current* language is cached. Used by
+ *  main.c to decide whether to retry a ChromeRequest that may have gone unanswered
+ *  (e.g. sent before the phone's JS was fully up). Always false on aplite. */
+bool lang_chrome_is_loaded(void);
+
+/** Accessors for the CHROME_DAILY_READINGS..CHROME_TODAY fields (no other home in the
+ *  pack schema). Always resident (falls back to compiled-in English). */
+const char *lang_chrome_daily_readings(void);
+const char *lang_chrome_settings(void);
+const char *lang_chrome_jump_to(void);
+const char *lang_chrome_rosary_complete(void);
+const char *lang_chrome_praying(void);
+const char *lang_chrome_choose_day(void);
+const char *lang_chrome_today(void);
+
+/**
+ * Return the localised label for a Daily Readings section (1st Reading, Psalm,
+ * 2nd Reading, Gospel Acclamation, Gospel), matching READINGS_SECTION_COUNT's order in
+ * src/c/window_menu.c.
+ * @param section Protocol section id, 0..4.
+ * @return Label string, or "" if section is out of range.
+ */
+const char *lang_chrome_reading_label(int section);
+
 // ── UI strings ───────────────────────────────────────────────────────────────
 
 /** Returns localised UI string by index.  Always resident (hot). */

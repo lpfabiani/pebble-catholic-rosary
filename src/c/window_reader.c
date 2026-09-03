@@ -52,6 +52,7 @@ typedef enum {
   READER_MODE_PRAYER,      /**< Fixed prayer from Prayer Drawer. */
   READER_MODE_EXTRA,       /**< Extra prayer from Prayer Drawer. */
   READER_MODE_READINGS,    /**< Daily readings (no bead ring, neutral theme). */
+  READER_MODE_EXPLAINER,   /**< Static first-run Traditional/Complete explainer. */
 #if TESTING
   READER_MODE_PING,        /**< Diagnostic phone round-trip (no bead ring, no network). */
 #endif
@@ -165,9 +166,24 @@ static int32_t prv_current_prayer_id(void) {
  *          Returns NULL when the download path has not yet received the text.
  * @return Pointer to the text string, or NULL if not yet cached.
  */
+/** Static first-run explainer body — see prv_resolve_text()'s READER_MODE_EXPLAINER case.
+ *  UI-chrome string, hardcoded English like every other menu/tracker label — in scope
+ *  for the full UI localization work (menus, tracker labels, mystery names) tracked
+ *  alongside prv_resolve_title()'s "Rosary Modes" for this same mode. */
+static const char *const s_explainer_text =
+  "Two ways to pray along:\n\n"
+  "Traditional advances one press per physical bead, just like beads in your hand. "
+  "Silent prayers (Apostles' Creed, Our Father in a decade, Glory Be, Fatima, Closing "
+  "Dialogue, Litany) share the bead before or after them.\n\n"
+  "Complete stops on every individual prayer, including those.\n\n"
+  "Both show every prayer's full text here in the Reader; only the Tracker's "
+  "bead-by-bead pacing differs.\n\n"
+  "Change anytime in Settings > Praying > Rosary Mode.";
+
 static const char *prv_resolve_text(void) {
   switch (s_mode) {
-    case READER_MODE_READINGS: return lang_readings_text();
+    case READER_MODE_READINGS:  return lang_readings_text();
+    case READER_MODE_EXPLAINER: return s_explainer_text;
 #if TESTING
     case READER_MODE_PING:     return s_ping_received ? s_ping_text : NULL;
 #endif
@@ -193,7 +209,8 @@ static const char *prv_resolve_text(void) {
  */
 static const char *prv_resolve_title(void) {
   switch (s_mode) {
-    case READER_MODE_READINGS: return lang_readings_title();
+    case READER_MODE_READINGS:  return lang_readings_title();
+    case READER_MODE_EXPLAINER: return "Rosary Modes";
 #if TESTING
     case READER_MODE_PING:     return "Connection Test";
 #endif
@@ -619,14 +636,14 @@ static void prv_build_scroll_layers(Layer *root, const char *text) {
 // ── Theme application ─────────────────────────────────────────────────────────
 /**
  * @brief Apply the current color theme to the reader window text and progress layers.
- * @details Uses the neutral theme palette when in READER_MODE_READINGS or READER_MODE_PING
- *          (neither has a bead ring tying it to a themed rosary); otherwise uses the
- *          standard theme.  Updates the base window background plus the text, progress,
- *          and error layer colors.
+ * @details Uses the neutral theme palette when in READER_MODE_READINGS,
+ *          READER_MODE_EXPLAINER, or READER_MODE_PING (none of these have a bead ring
+ *          tying them to a themed rosary); otherwise uses the standard theme.  Updates
+ *          the base window background plus the text, progress, and error layer colors.
  * @return void
  */
 static void prv_apply_theme(void) {
-  bool use_neutral = (s_mode == READER_MODE_READINGS);
+  bool use_neutral = (s_mode == READER_MODE_READINGS || s_mode == READER_MODE_EXPLAINER);
 #if TESTING
   use_neutral = use_neutral || (s_mode == READER_MODE_PING);
 #endif
@@ -985,6 +1002,17 @@ void reader_window_prepare_extra(int extra_index) {
  */
 void reader_window_prepare_readings(void) {
   s_mode = READER_MODE_READINGS;
+}
+
+/**
+ * @brief Set up the reader to display the first-run Traditional/Complete explainer.
+ * @details Sets mode to READER_MODE_EXPLAINER.  Text is static (compiled in, no fetch),
+ *          so the window goes straight to READY on load like any other cached text.
+ *          Must be called before pushing the window.
+ * @return void
+ */
+void reader_window_prepare_explainer(void) {
+  s_mode = READER_MODE_EXPLAINER;
 }
 
 #if TESTING

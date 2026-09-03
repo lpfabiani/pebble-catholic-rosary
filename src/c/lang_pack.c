@@ -275,6 +275,9 @@ void lang_pack_init(void) {
     int32_t n = persist_read_string(LANG_LIST_PERSIST_KEY, buf, sizeof(buf));
     if (n > 0) lang_list_update(buf);
   }
+  // Restore any persisted chrome (menu/tracker) strings for the current language before
+  // the first window is built — see lang_chrome_load_from_persist()'s doc comment.
+  lang_chrome_load_from_persist();
 }
 void lang_pack_deinit(void)             { }
 void lang_pack_release_cold(void)       { }
@@ -380,6 +383,239 @@ bool lang_prayer_fetch_in_flight(void) {
   return s_dl_pending_id >= 0;
 }
 
+// ── Chrome strings overlay cache (v1.3.0+) ────────────────────────────────────
+// Unlike the single-slot prayer overlay above (one item, fetched on open, matching the
+// Reader's "open one thing and wait" flow), menus need MANY strings simultaneously and
+// instantly — there's no natural "loading" state for a SimpleMenuLayer row. So this is a
+// batch: one ChromeRequest per non-builtin language (see main.c's app_request_chrome(),
+// called at startup and on every language change), one ChromeResponse carrying all
+// CHROME_COUNT fields at once, held here until the language changes again.
+
+#define CHROME_BUF_SIZE 1536
+
+// ── Chrome strings persistence ────────────────────────────────────────────────
+// Without this, every app launch starts with s_chrome_loaded=false and shows the
+// compiled-in English fallback until the live ChromeRequest/Response round trip
+// completes a moment later — a visible flash from English to the selected language on
+// every single launch, not just the first. Persisting the last-good response (keyed by
+// language, so switching to a language never fetched before still correctly shows
+// nothing persisted) lets lang_pack_init() restore it synchronously before the first
+// window is even built, eliminating the flash for every language that's been used
+// before. persist_write_data() has a 256-byte-per-key ceiling (PERSIST_DATA_MAX_LENGTH),
+// far below CHROME_BUF_SIZE, hence the chunking below — same constraint the dormant
+// full-pack-download path (LANG_PACK_KEY_DATA_BASE) works around the same way.
+#define CHROME_PERSIST_KEY_META      65
+#define CHROME_PERSIST_KEY_DATA_BASE 66
+#define CHROME_PERSIST_CHUNK_SIZE    200
+#define CHROME_PERSIST_MAX_CHUNKS    8   /* 66..73; 200*8=1600B > CHROME_BUF_SIZE, headroom
+                                             for longer chrome text in future languages */
+
+typedef struct __attribute__((packed)) {
+  char     lang[12];
+  uint16_t len;
+} ChromePersistMeta;
+
+/** Raw response with '\x1f' delimiters replaced by '\0' in place. */
+static char        s_chrome_buf[CHROME_BUF_SIZE];
+/** Pointers into s_chrome_buf, one per CHROME_* index; NULL until successfully loaded. */
+static const char *s_chrome_fields[CHROME_COUNT];
+/** True once a well-formed (all CHROME_COUNT fields present) response has been parsed. */
+static bool         s_chrome_loaded = false;
+/** Language code the cached chrome strings were fetched in. */
+static char         s_chrome_lang[12] = "";
+
+/** @brief Cached chrome field idx, or NULL if not loaded / stale / out of range. */
+static const char *prv_chrome(int idx) {
+  if (!s_chrome_loaded) return NULL;
+  if (idx < 0 || idx >= CHROME_COUNT) return NULL;
+  if (strcmp(s_chrome_lang, lang_current_code()) != 0) return NULL;
+  return s_chrome_fields[idx];
+}
+
+void lang_chrome_cache_invalidate(void) {
+  s_chrome_loaded  = false;
+  s_chrome_lang[0] = '\0';
+}
+
+/** @brief True once a valid ChromeResponse for the *current* language is cached. */
+bool lang_chrome_is_loaded(void) {
+  return s_chrome_loaded && strcmp(s_chrome_lang, lang_current_code()) == 0;
+}
+
+/**
+ * @brief Split s_chrome_buf[0..len-1] (already containing raw '\x1f'-delimited text,
+ *        null-terminated at len) into s_chrome_fields in place.
+ * @details All-or-nothing: if the data doesn't split into exactly CHROME_COUNT fields
+ *          (protocol mismatch, or corrupt/truncated persisted data), the cache is left
+ *          invalidated and every accessor keeps falling back to the compiled-in English
+ *          string rather than serving a truncated mix. Shared by lang_chrome_received()
+ *          (buffer populated from a fresh AppMessage) and lang_chrome_load_from_persist()
+ *          (buffer populated by reading persisted chunks directly into it).
+ * @param len Length of the raw data now sitting in s_chrome_buf (excluding the
+ *            terminating null at s_chrome_buf[len]).
+ * @return true if parsed successfully and the cache is now valid.
+ */
+static bool prv_parse_chrome_buf(size_t len) {
+  int n = 0;
+  s_chrome_fields[n++] = s_chrome_buf;
+  for (size_t i = 0; i < len && n < CHROME_COUNT; i++) {
+    if (s_chrome_buf[i] == '\x1f') {
+      s_chrome_buf[i] = '\0';
+      s_chrome_fields[n++] = &s_chrome_buf[i + 1];
+    }
+  }
+  if (n != CHROME_COUNT) return false;
+
+  snprintf(s_chrome_lang, sizeof(s_chrome_lang), "%s", lang_current_code());
+  s_chrome_loaded = true;
+  return true;
+}
+
+/**
+ * @brief Persist a validated raw ChromeResponse string to flash for next launch.
+ * @param raw Original delimited string (untouched by prv_parse_chrome_buf(), which only
+ *            mutates s_chrome_buf — a separate copy — so this is still intact here).
+ * @param len Length of raw.
+ * @return void
+ */
+static void prv_persist_chrome(const char *raw, size_t len) {
+  if (len >= (size_t)(CHROME_PERSIST_CHUNK_SIZE * CHROME_PERSIST_MAX_CHUNKS)) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "prv_persist_chrome: %u bytes exceeds persist budget",
+            (unsigned)len);
+    return;
+  }
+
+  ChromePersistMeta meta;
+  memset(&meta, 0, sizeof(meta));
+  snprintf(meta.lang, sizeof(meta.lang), "%s", lang_current_code());
+  meta.len = (uint16_t)len;
+  persist_write_data(CHROME_PERSIST_KEY_META, &meta, sizeof(meta));
+
+  size_t offset = 0;
+  int chunk = 0;
+  while (offset < len && chunk < CHROME_PERSIST_MAX_CHUNKS) {
+    size_t n = len - offset;
+    if (n > CHROME_PERSIST_CHUNK_SIZE) n = CHROME_PERSIST_CHUNK_SIZE;
+    persist_write_data(CHROME_PERSIST_KEY_DATA_BASE + chunk, raw + offset, n);
+    offset += n;
+    chunk++;
+  }
+}
+
+void lang_chrome_load_from_persist(void) {
+  if (strcmp(lang_current_code(), "en-us") == 0) return;
+  if (!persist_exists(CHROME_PERSIST_KEY_META)) return;
+
+  ChromePersistMeta meta;
+  memset(&meta, 0, sizeof(meta));
+  if (persist_read_data(CHROME_PERSIST_KEY_META, &meta, sizeof(meta)) != (int)sizeof(meta)) {
+    return;
+  }
+  if (strncmp(meta.lang, lang_current_code(), sizeof(meta.lang)) != 0) return;  // different language persisted
+  if (meta.len == 0 || meta.len >= sizeof(s_chrome_buf)) return;
+
+  size_t offset = 0;
+  int chunk = 0;
+  while (offset < meta.len && chunk < CHROME_PERSIST_MAX_CHUNKS) {
+    size_t want = meta.len - offset;
+    if (want > CHROME_PERSIST_CHUNK_SIZE) want = CHROME_PERSIST_CHUNK_SIZE;
+    int32_t got = persist_read_data(CHROME_PERSIST_KEY_DATA_BASE + chunk,
+                                     s_chrome_buf + offset, want);
+    if (got != (int32_t)want) return;  // corrupt/short chunk — bail, leave cache empty
+    offset += want;
+    chunk++;
+  }
+  if (offset != meta.len) return;
+
+  s_chrome_buf[meta.len] = '\0';
+  if (prv_parse_chrome_buf(meta.len)) {
+    APP_LOG(APP_LOG_LEVEL_INFO, "Restored persisted chrome strings for '%s'", meta.lang);
+  }
+}
+
+/**
+ * @brief Parse a "\x1f"-delimited ChromeResponse and, on success, persist it.
+ * @param raw The ChromeResponse cstring.
+ * @return void
+ */
+void lang_chrome_received(const char *raw) {
+  if (!raw) return;
+  size_t len = strlen(raw);
+  if (len >= sizeof(s_chrome_buf)) len = sizeof(s_chrome_buf) - 1;
+  memcpy(s_chrome_buf, raw, len);
+  s_chrome_buf[len] = '\0';
+
+  if (!prv_parse_chrome_buf(len)) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "lang_chrome_received: expected %d fields", CHROME_COUNT);
+    lang_chrome_cache_invalidate();
+    return;
+  }
+
+  prv_persist_chrome(raw, len);
+}
+
+/** English fallback for the chrome-only fields (CHROME_DAILY_READINGS..+ reading labels)
+ *  that have no other compiled-in table to fall back to. Order matches
+ *  CHROME_DAILY_READINGS.. through CHROME_READING_LABEL_BASE+4 exactly. */
+static const char *const s_hc_chrome_extra[12] = {
+  "Daily Readings", "Settings", "Jump to", "Rosary complete\n\nGlory be to God",
+  "Praying", "Choose Day", "Today",
+  "1st Reading", "Psalm", "2nd Reading", "Gospel Accl.", "Gospel",
+};
+
+const char *lang_chrome_daily_readings(void) {
+  const char *c = prv_chrome(CHROME_DAILY_READINGS);
+  return c ? c : s_hc_chrome_extra[0];
+}
+const char *lang_chrome_settings(void) {
+  const char *c = prv_chrome(CHROME_SETTINGS);
+  return c ? c : s_hc_chrome_extra[1];
+}
+const char *lang_chrome_jump_to(void) {
+  const char *c = prv_chrome(CHROME_JUMP_TO);
+  return c ? c : s_hc_chrome_extra[2];
+}
+const char *lang_chrome_rosary_complete(void) {
+  const char *c = prv_chrome(CHROME_ROSARY_COMPLETE);
+  return c ? c : s_hc_chrome_extra[3];
+}
+const char *lang_chrome_praying(void) {
+  const char *c = prv_chrome(CHROME_PRAYING);
+  return c ? c : s_hc_chrome_extra[4];
+}
+const char *lang_chrome_choose_day(void) {
+  const char *c = prv_chrome(CHROME_CHOOSE_DAY);
+  return c ? c : s_hc_chrome_extra[5];
+}
+const char *lang_chrome_today(void) {
+  const char *c = prv_chrome(CHROME_TODAY);
+  return c ? c : s_hc_chrome_extra[6];
+}
+const char *lang_chrome_reading_label(int section) {
+  if (section < 0 || section >= 5) return "";
+  const char *c = prv_chrome(CHROME_READING_LABEL_BASE + section);
+  return c ? c : s_hc_chrome_extra[7 + section];
+}
+
+/** English fallback for the Settings-menu strings (CS_* indices), added once real
+ *  testing showed the Settings menu was the one surface still left untranslated after
+ *  the rest of chrome shipped. Order matches CS_* exactly. */
+static const char *const s_hc_settings_extra[CS_COUNT] = {
+  "Appearance", "About", "Language, theme, size", "Advance, vibration...", "Version",
+  "Language", "Theme", "Text Size", "Beads",
+  "Dark", "Light", "Color",
+  "Small", "Medium", "Large",
+  "Auto-advance", "Off", "On", "Next", "Next+Open",
+  "Fatima Prayer", "Vibration", "Low", "High",
+  "Rosary Mode", "Traditional", "Complete", "Dark Praying",
+};
+
+const char *lang_chrome_settings_str(int idx) {
+  if (idx < 0 || idx >= CS_COUNT) return "";
+  const char *c = prv_chrome(CHROME_SETTINGS_STR_BASE + idx);
+  return c ? c : s_hc_settings_extra[idx];
+}
+
 #else  /* aplite: no Reader, no fetching */
 
 void lang_dl_cache_invalidate(void)                                       { }
@@ -388,42 +624,120 @@ void lang_prayer_cache_failed(int32_t id)                                 { (voi
 void lang_prayer_set_pending(int32_t id)                                  { (void)id; }
 bool lang_prayer_fetch_in_flight(void)                                    { return false; }
 
+void lang_chrome_cache_invalidate(void)          { }
+bool lang_chrome_is_loaded(void)                 { return false; }
+void lang_chrome_received(const char *raw)       { (void)raw; }
+void lang_chrome_load_from_persist(void)         { }
+const char *lang_chrome_daily_readings(void)     { return "Daily Readings"; }
+const char *lang_chrome_settings(void)           { return "Settings"; }
+const char *lang_chrome_jump_to(void)            { return "Jump to"; }
+const char *lang_chrome_rosary_complete(void)    { return "Rosary complete\n\nGlory be to God"; }
+const char *lang_chrome_praying(void)            { return "Praying"; }
+const char *lang_chrome_choose_day(void)         { return "Choose Day"; }
+const char *lang_chrome_today(void)              { return "Today"; }
+const char *lang_chrome_reading_label(int section) {
+  static const char *const labels[5] =
+    { "1st Reading", "Psalm", "2nd Reading", "Gospel Accl.", "Gospel" };
+  return (section >= 0 && section < 5) ? labels[section] : "";
+}
+const char *lang_chrome_settings_str(int idx) {
+  static const char *const labels[CS_COUNT] = {
+    "Appearance", "About", "Language, theme, size", "Advance, vibration...", "Version",
+    "Language", "Theme", "Text Size", "Beads",
+    "Dark", "Light", "Color",
+    "Small", "Medium", "Large",
+    "Auto-advance", "Off", "On", "Next", "Next+Open",
+    "Fatima Prayer", "Vibration", "Low", "High",
+    "Rosary Mode", "Traditional", "Complete", "Dark Praying",
+  };
+  return (idx >= 0 && idx < CS_COUNT) ? labels[idx] : "";
+}
+
 #endif /* !PBL_PLATFORM_APLITE */
 
 /**
  * @brief Return a localised UI string by integer index (hardcoded path).
- * @details Indexes into the compile-time s_hc_ui[] array.  Out-of-range indices
- *          return an empty string rather than crashing.
+ * @details Non-builtin language: indices 0-7 map 1:1 onto the chrome cache (same order
+ *          as LANG_UI_*), serving the batch-fetched string once loaded. Falls back to
+ *          the compile-time s_hc_ui[] array otherwise (including on aplite, and before
+ *          the first chrome fetch completes on any platform).
  * @param idx LANG_UI_* index constant (0–7).
- * @return Pointer to the hardcoded string, or "" if out of range.
+ * @return Pointer to the string, or "" if out of range.
  */
 const char *lang_ui(int idx) {
   if (idx < 0 || idx >= (int)(sizeof(s_hc_ui) / sizeof(s_hc_ui[0]))) return "";
+#if !defined(PBL_PLATFORM_APLITE)
+  const char *c = prv_chrome(idx);
+  if (c) return c;
+#endif
   return s_hc_ui[idx];
 }
 /**
  * @brief Return the localised day name for a given weekday (hardcoded path).
- * @details Indexes into the compile-time s_hc_days[] array ("Sunday"…"Saturday").
+ * @details Non-builtin language: served from the chrome cache (indices 8-14) once
+ *          loaded; falls back to the compile-time s_hc_days[] array otherwise.
  * @param wday Weekday index 0–6 (0 = Sunday).
  * @return Pointer to the day name string, or "" if out of range.
  */
 const char *lang_ui_day(int wday) {
   if (wday < 0 || wday > 6) return "";
+#if !defined(PBL_PLATFORM_APLITE)
+  const char *c = prv_chrome(8 + wday);
+  if (c) return c;
+#endif
   return s_hc_days[wday];
 }
 
-/** @brief Return the full family name for a mystery (hardcoded path).
- *  @details Indexes s_hc_mysteries[f][0]; returns "" if f >= 4.
- *  @param f MysteryType (0–3). @return Family name string. */
-const char *lang_mystery_family_name(MysteryType f)  { return (f<4) ? s_hc_mysteries[f][0] : ""; }
+/**
+ * @brief Return the full family name for a mystery (hardcoded path).
+ * @details Non-builtin language: served from the chrome cache (indices 15-18, MysteryType
+ *          order) once loaded — there is no per-family PrayerRequest id in the protocol,
+ *          so before this batch mechanism existed there was nothing for the single-slot
+ *          overlay to have captured. Falls back to the compiled-in English name otherwise.
+ * @param f MysteryType (0–3). @return Family name string, or "" if f >= 4.
+ */
+const char *lang_mystery_family_name(MysteryType f) {
+  if (f >= 4) return "";
+#if !defined(PBL_PLATFORM_APLITE)
+  const char *c = prv_chrome(15 + (int)f);
+  if (c) return c;
+#endif
+  return s_hc_mysteries[f][0];
+}
 /** @brief Return the short family name for a mystery (hardcoded path).
- *  @details Indexes s_hc_mysteries[f][1]; returns "" if f >= 4.
- *  @param f MysteryType (0–3). @return Short name string. */
-const char *lang_mystery_family_short(MysteryType f) { return (f<4) ? s_hc_mysteries[f][1] : ""; }
-/** @brief Return the individual mystery name (hardcoded path).
- *  @details Indexes s_hc_mysteries[f][2+m*2]; returns "" if f>=4 or m out of range.
- *  @param f MysteryType (0–3). @param m Mystery index 0–4. @return Mystery name string. */
-const char *lang_mystery_name(MysteryType f, int m)  { return (f<4&&m>=0&&m<5) ? s_hc_mysteries[f][2+m*2]   : ""; }
+ * @details Same chrome-cache mechanism as lang_mystery_family_name() (indices 19-22).
+ * @param f MysteryType (0–3). @return Short name string, or "" if f >= 4. */
+const char *lang_mystery_family_short(MysteryType f) {
+  if (f >= 4) return "";
+#if !defined(PBL_PLATFORM_APLITE)
+  const char *c = prv_chrome(19 + (int)f);
+  if (c) return c;
+#endif
+  return s_hc_mysteries[f][1];
+}
+/**
+ * @brief Return the individual mystery name (hardcoded path).
+ * @details Non-builtin language: the mystery's name arrives as the *title* half of the
+ *          PrayerResponse for its intro (id = lang_prayer_id_mystery(f, m); the phone
+ *          sends the mystery's localized name as PrayerTitle, its scripture intro as
+ *          PrayerResponse — see handlePrayerRequest() in src/pkjs/index.js), so it's
+ *          already captured by the same overlay slot lang_mystery_intro() reads, once
+ *          that specific mystery's intro has been fetched (e.g. by opening its Announce
+ *          Mystery prayer in the Reader). Falls back to the compiled-in English name
+ *          otherwise, same pattern as lang_prayer_title().
+ * @param f MysteryType (0–3). @param m Mystery index 0–4.
+ * @return Mystery name string, or "" if f>=4 or m out of range.
+ */
+const char *lang_mystery_name(MysteryType f, int m) {
+  if (f >= 4 || m < 0 || m >= 5) return "";
+#if !defined(PBL_PLATFORM_APLITE)
+  if (!prv_lang_is_builtin()) {
+    const char *t = prv_dl_title_for(lang_prayer_id_mystery(f, m));
+    if (t) return t;
+  }
+#endif
+  return s_hc_mysteries[f][2+m*2];
+}
 /** @brief Return the mystery scripture intro text (hardcoded path).
  *  @details Indexes s_hc_mysteries[f][2+m*2+1]; on aplite always returns "" (_MI macro).
  *  @param f MysteryType (0–3). @param m Mystery index 0–4. @return Intro text string. */
@@ -440,16 +754,23 @@ const char *lang_mystery_intro(MysteryType f, int m) {
  * @brief Return the localised title for a prayer (hardcoded path).
  * @details Maps PrayerType → BlobPrayerIndex via s_prayer_to_blob[], then returns
  *          s_hc_prayers[bi][0].  PRAYER_ANNOUNCE_MYSTERY returns "Mystery".
+ *          Non-builtin language: checked in order — (1) the chrome cache, which carries
+ *          all 10 fixed-prayer titles at once (indices CHROME_PRAYER_TITLE_BASE.., in
+ *          PrayerType order with ANNOUNCE_MYSTERY skipped), giving an instantly-complete
+ *          Prayer Drawer/Tracker without needing each prayer opened first; (2) the
+ *          single-slot overlay (whichever prayer was most recently opened in the
+ *          Reader), covering the window before a chrome fetch completes; (3) the
+ *          compiled-in English title.
  * @param p PrayerType to look up.
  * @return Prayer title string, or "" if the prayer type has no blob entry.
  */
 const char *lang_prayer_title(PrayerType p) {
   if (p == PRAYER_ANNOUNCE_MYSTERY) return "Mystery";
 #if !defined(PBL_PLATFORM_APLITE)
-  // Non-builtin language: use the downloaded title when cached; otherwise fall back to
-  // the English title (never NULL — the Tracker uses titles for names/subtitles, and the
-  // Reader re-resolves its title once the localised one arrives).
   if (!prv_lang_is_builtin()) {
+    int off = (p < PRAYER_ANNOUNCE_MYSTERY) ? (int)p : (int)p - 1;
+    const char *c = prv_chrome(CHROME_PRAYER_TITLE_BASE + off);
+    if (c) return c;
     const char *t = prv_dl_title_for(lang_prayer_id_fixed(p));
     if (t) return t;
   }
@@ -489,6 +810,11 @@ const char *lang_extra_prayer_text(int i)      { (void)i; return ""; }
  * @details Iterates BLOB_PRAYER_COUNT slots in blob order, reverse-maps each to a
  *          PrayerType, and skips PRAYER_ANNOUNCE_MYSTERY.  Does not sort (presentation
  *          order matches blob order).  No extra prayers exist in the hardcoded path.
+ *          Titles go through lang_prayer_title() rather than reading s_hc_prayers[][0]
+ *          directly, so a non-builtin language shows a cached localized title when one
+ *          happens to be available (same single-slot-overlay limitation as everywhere
+ *          else — only whichever prayer was most recently opened in the Reader) instead
+ *          of unconditionally showing English regardless of the selected language.
  * @param out         Caller-allocated output array of PrayerDrawerEntry.
  * @param max_entries Maximum number of entries to write.
  * @return Number of entries written.
@@ -502,7 +828,7 @@ int lang_build_prayer_drawer(PrayerDrawerEntry *out, int max_entries) {
       if (s_prayer_to_blob[p] == (int8_t)bi) { pt = (PrayerType)p; break; }
     }
     if (pt == PRAYER_COUNT || pt == PRAYER_ANNOUNCE_MYSTERY) continue;
-    out[n].title    = s_hc_prayers[bi][0];
+    out[n].title    = lang_prayer_title(pt);
     out[n].is_extra = false;
     out[n].index    = (int)pt;
     n++;
@@ -546,28 +872,35 @@ void lang_list_update(const char *pipe_delimited) {
 }
 /**
  * @brief Return the number of known languages (hardcoded path).
- * @details Falls back to the 3 bundled languages when the phone has never sent a list
+ * @details Falls back to the 7 bundled languages when the phone has never sent a list
  *          (matches the fallback table in lang_list_get()).
- * @return Count of languages, minimum 3.
+ * @return Count of languages, minimum 7.
  */
 int lang_list_count(void) {
-  return s_hc_lang_list_count > 0 ? s_hc_lang_list_count : 3;
+  return s_hc_lang_list_count > 0 ? s_hc_lang_list_count : 7;
 }
 /**
  * @brief Return the nth language list entry (hardcoded path).
  * @param i Zero-based index.
- * @return Pointer to LangListEntry, or a static English fallback for index 0.
+ * @return Pointer to LangListEntry, or a static fallback entry.
  */
 const LangListEntry *lang_list_get(int i) {
   if (s_hc_lang_list_count > 0) {
     return (i >= 0 && i < s_hc_lang_list_count) ? &s_hc_lang_list[i] : NULL;
   }
-  // Fallback list matching the packs bundled with the phone app, so the Language
-  // menu works even before the phone has ever sent a LangList message.
+  // Fallback list matching the packs bundled with the phone app, so the Language menu
+  // works even before the phone has ever sent a LangList message. Names are in each
+  // language's own script/spelling (not English) for easier recognition — must stay in
+  // sync with src/pkjs/langs/lang_manifest.json's order and names by hand, since this
+  // path never talks to the phone.
   static const LangListEntry fallback[] = {
     { "en-us",   "English (American)"    },
     { "en-trad", "English (Traditional)" },
-    { "la",      "Latin"                 },
+    { "la",      "Latin"                },
+    { "es",      "Español"               },
+    { "fr",      "Français"              },
+    { "it",      "Italiano"              },
+    { "de",      "Deutsch"               },
   };
   return (i >= 0 && i < (int)(sizeof(fallback) / sizeof(fallback[0]))) ? &fallback[i] : NULL;
 }
@@ -1383,7 +1716,11 @@ const char *lang_current_code(void) {
 /**
  * @brief Set and persist the current language, invalidating the download cache.
  * @details NULL/"" resets to "en-us".  No-op (returns false) when the code is
- *          already current.
+ *          already current.  If chrome strings were persisted from a *previous* time
+ *          this language was selected, restores them immediately (see
+ *          lang_chrome_load_from_persist()) — switching between two languages already
+ *          used before shows correct text right away instead of a brief flash while the
+ *          caller's live app_request_chrome() round trip completes.
  * @param code Language code, e.g. "la".
  * @return true if the language changed.
  */
@@ -1395,5 +1732,7 @@ bool lang_set_current(const char *code) {
   s_current_lang_code[sizeof(s_current_lang_code) - 1] = '\0';
   persist_write_string(LANG_CURRENT_PERSIST_KEY, s_current_lang_code);
   lang_dl_cache_invalidate();
+  lang_chrome_cache_invalidate();
+  lang_chrome_load_from_persist();
   return true;
 }

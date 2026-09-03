@@ -27,6 +27,13 @@ void reader_window_prepare_extra(int extra_index);
 void reader_window_prepare_readings(void);
 
 /**
+ * Prepare reader to display the first-run Traditional/Complete mode explainer.
+ * Static text, no bead ring, no network — shown once, the first time the Rosary
+ * sub-menu is opened (see PERSIST_KEY_SEEN_MODE_EXPLAINER in window_menu.c).
+ */
+void reader_window_prepare_explainer(void);
+
+/**
  * Called by main.c when MESSAGE_KEY_PrayerResponse arrives.
  * If the reader is visible and in the LOADING state, cancels the animation
  * timer, builds the scroll+text layers, and transitions to READY state.

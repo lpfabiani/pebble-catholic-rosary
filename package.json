@@ -1,7 +1,7 @@
 {
   "name": "catholic-rosary",
   "author": "Catholic Rosary App",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "keywords": ["pebble-app"],
   "private": true,
   "dependencies": {
@@ -44,7 +44,9 @@
       "PrayerLang",
       "PrayerResponse",
       "PrayerError",
-      "PrayerTitle"
+      "PrayerTitle",
+      "ChromeRequest",
+      "ChromeResponse"
     ],
     "resources": {
       "media": [

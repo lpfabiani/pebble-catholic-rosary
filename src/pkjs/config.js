@@ -100,7 +100,11 @@ var config = [
         "options": [
           { "label": "English (American)", "value": "0" },
           { "label": "English (Traditional)", "value": "1" },
-          { "label": "Latin", "value": "2" }
+          { "label": "Latin", "value": "2" },
+          { "label": "Español", "value": "3" },
+          { "label": "Français", "value": "4" },
+          { "label": "Italiano", "value": "5" },
+          { "label": "Deutsch", "value": "6" }
         ]
       },
       {

@@ -1,0 +1,215 @@
+{
+  "metadata": {
+    "language_code": "fr",
+    "language_name": "French",
+    "version": 1
+  },
+  "ui": {
+    "introduction": "Introduction",
+    "conclusion": "Conclusion",
+    "pause_reflection": "Pause pour méditer",
+    "resume": "Reprendre",
+    "today_mystery": "Mystère du jour",
+    "rosary": "Rosaire",
+    "prayer_drawer": "Prières",
+    "all_rosary_prayers": "Toutes les prières",
+    "days": [
+      "Dim",
+      "Lun",
+      "Mar",
+      "Mer",
+      "Jeu",
+      "Ven",
+      "Sam"
+    ],
+    "daily_readings": "Lectures du Jour",
+    "settings": "Réglages",
+    "jump_to": "Aller à",
+    "rosary_complete": "Chapelet terminé\n\nGloire au Père",
+    "praying": "Prière",
+    "choose_day": "Choisir un Jour",
+    "today": "Aujourd'hui",
+    "reading_1": "1ère Lecture",
+    "reading_psalm": "Psaume",
+    "reading_2": "2ème Lecture",
+    "reading_ga": "Acclamation",
+    "reading_gospel": "Évangile",
+    "settings_appearance": "Apparence",
+    "settings_about": "À propos",
+    "settings_appearance_sub": "Langue, thème, taille",
+    "settings_praying_sub": "Avance, vibration...",
+    "settings_version": "Version",
+    "settings_language": "Langue",
+    "settings_theme": "Thème",
+    "settings_text_size": "Taille du texte",
+    "settings_beads": "Perles",
+    "theme_dark": "Sombre",
+    "theme_light": "Clair",
+    "theme_color": "Couleur",
+    "font_small": "Petit",
+    "font_medium": "Moyen",
+    "font_large": "Grand",
+    "settings_auto_advance": "Avance auto",
+    "value_off": "Désactivé",
+    "value_on": "Activé",
+    "auto_next": "Suivant",
+    "auto_next_open": "Suiv.+Ouvrir",
+    "settings_fatima": "Prière de Fatima",
+    "settings_vibration": "Vibration",
+    "vib_low": "Faible",
+    "vib_high": "Fort",
+    "settings_rosary_mode": "Mode Rosaire",
+    "mode_traditional": "Traditionnel",
+    "mode_complete": "Complet",
+    "settings_dark_praying": "Prière Obscure"
+  },
+  "mysteries": {
+    "joyful": {
+      "name": "Mystères Joyeux",
+      "short": "Joyeux",
+      "mysteries": [
+        {
+          "name": "Annonciation",
+          "intro": "L'ange Gabriel fut envoyé par Dieu dans une ville de Galilée, appelée Nazareth, à une vierge fiancée à un homme de la maison de David, appelé Joseph; et le nom de la vierge était Marie. L'ange, entrant chez elle, dit: Je te salue, pleine de grâce, le Seigneur est avec toi.\n- Lc 1,26-28"
+        },
+        {
+          "name": "Visitation",
+          "intro": "Dès qu'Élisabeth entendit la salutation de Marie, l'enfant tressaillit dans son sein, et elle fut remplie du Saint-Esprit. Elle s'écria d'une voix forte: Tu es bénie entre toutes les femmes, et le fruit de tes entrailles est béni.\n- Lc 1,41-42"
+        },
+        {
+          "name": "Nativité",
+          "intro": "Pendant qu'ils étaient là, le temps où Marie devait accoucher arriva, et elle mit au monde son fils premier-né. Elle l'emmaillota et le coucha dans une crèche, parce qu'il n'y avait pas de place pour eux dans l'hôtellerie.\n- Lc 2,6-7"
+        },
+        {
+          "name": "Présentation au Temple",
+          "intro": "Quand les jours de leur purification furent accomplis, selon la loi de Moïse, ils le portèrent à Jérusalem pour le présenter au Seigneur. Il le prit dans ses bras et bénit Dieu, en disant: Maintenant, Seigneur, tu laisses ton serviteur s'en aller en paix, car mes yeux ont vu ton salut.\n- Lc 2,22.28-30"
+        },
+        {
+          "name": "Recouvrement au Temple",
+          "intro": "Au bout de trois jours, ils le trouvèrent dans le temple, assis au milieu des docteurs, les écoutant et les interrogeant. Tous ceux qui l'entendaient étaient frappés de son intelligence et de ses réponses.\n- Lc 2,46-47"
+        }
+      ]
+    },
+    "sorrowful": {
+      "name": "Mystères Douloureux",
+      "short": "Douloureux",
+      "mysteries": [
+        {
+          "name": "Agonie au jardin des Oliviers",
+          "intro": "Père, si tu veux, éloigne de moi cette coupe; cependant, que ce ne soit pas ma volonté, mais la tienne qui se fasse. Alors un ange lui apparut du ciel pour le fortifier. Entré en agonie, il priait plus instamment, et sa sueur devint comme des gouttes de sang qui tombaient à terre.\n- Lc 22,42-44"
+        },
+        {
+          "name": "Flagellation",
+          "intro": "Alors Pilate prit Jésus, et le fit flageller.\n- Jn 19,1\n\nOr il était blessé pour nos péchés, brisé pour nos iniquités; le châtiment qui nous donne la paix est tombé sur lui, et c'est par ses meurtrissures que nous sommes guéris.\n- Is 53,5"
+        },
+        {
+          "name": "Couronnement d'épines",
+          "intro": "Ils lui ôtèrent ses vêtements, et le couvrirent d'un manteau écarlate; puis ils tressèrent une couronne d'épines, qu'ils posèrent sur sa tête, et ils lui mirent un roseau dans la main droite. Puis, fléchissant le genou devant lui, ils se moquaient de lui, en disant: Salut, roi des Juifs!\n- Mt 27,28-29"
+        },
+        {
+          "name": "Portement de croix",
+          "intro": "Il portait lui-même sa croix, et sortit pour se rendre au lieu appelé le lieu du Crâne, qui se nomme en hébreu Golgotha.\n- Jn 19,17\n\nSi quelqu'un veut venir après moi, qu'il renonce à lui-même, qu'il se charge chaque jour de sa croix, et qu'il me suive.\n- Lc 9,23"
+        },
+        {
+          "name": "Crucifixion et mort",
+          "intro": "Après cela, Jésus, qui savait que tout était déjà consommé, dit, afin que l'Écriture fût accomplie: J'ai soif. Il y avait là un vase plein de vinaigre. Les soldats en remplirent une éponge, et la lui présentèrent sur une branche d'hysope. Quand Jésus eut pris le vinaigre, il dit: Tout est accompli. Et, baissant la tête, il rendit l'esprit.\n- Jn 19,28-30"
+        }
+      ]
+    },
+    "glorious": {
+      "name": "Mystères Glorieux",
+      "short": "Glorieux",
+      "mysteries": [
+        {
+          "name": "Résurrection",
+          "intro": "Entrant dans le sépulcre, elles virent un jeune homme assis à droite, vêtu d'une robe blanche; et elles furent épouvantées. Il leur dit: Ne vous épouvantez pas; vous cherchez Jésus de Nazareth, le crucifié; il est ressuscité, il n'est point ici.\n- Mc 16,5-6"
+        },
+        {
+          "name": "Ascension",
+          "intro": "Après avoir dit cela, il fut élevé pendant qu'ils le regardaient, et une nuée le déroba à leurs yeux. Et comme ils avaient les regards fixés vers le ciel pendant qu'il s'en allait, voici, deux hommes vêtus de blanc leur apparurent, et dirent: Hommes de Galilée, pourquoi vous arrêtez-vous à regarder au ciel? Ce Jésus, qui a été enlevé au ciel du milieu de vous, viendra de la même manière que vous l'avez vu allant au ciel.\n- Ac 1,9-11"
+        },
+        {
+          "name": "Descente du Saint-Esprit",
+          "intro": "Le jour de la Pentecôte, ils étaient tous ensemble dans le même lieu. Tout à coup il vint du ciel un bruit comme celui d'un vent impétueux, et il remplit toute la maison où ils étaient assis. Des langues, semblables à des langues de feu, leur apparurent, séparées les unes des autres, et se posèrent sur chacun d'eux. Et ils furent tous remplis du Saint-Esprit.\n- Ac 2,1-4"
+        },
+        {
+          "name": "Assomption de Marie",
+          "intro": "Un grand signe parut dans le ciel: une femme revêtue du soleil, la lune sous ses pieds, et une couronne de douze étoiles sur sa tête.\n- Ap 12,1\n\nCar il a jeté les yeux sur la bassesse de sa servante. Voici, désormais toutes les générations me diront bienheureuse.\n- Lc 1,48"
+        },
+        {
+          "name": "Couronnement de Marie",
+          "intro": "Un grand signe parut dans le ciel: une femme revêtue du soleil, la lune sous ses pieds, et une couronne de douze étoiles sur sa tête.\n- Ap 12,1\n\nTu es la gloire de Jérusalem, tu es la joie d'Israël, tu es l'honneur de notre peuple.\n- Jdt 15,9"
+        }
+      ]
+    },
+    "luminous": {
+      "name": "Mystères Lumineux",
+      "short": "Lumineux",
+      "mysteries": [
+        {
+          "name": "Baptême au Jourdain",
+          "intro": "Dès que Jésus eut été baptisé, il sortit de l'eau. Et voici, les cieux s'ouvrirent, et il vit l'Esprit de Dieu descendre comme une colombe et venir sur lui. Et voici, une voix fit entendre des cieux ces paroles: Celui-ci est mon Fils bien-aimé, en qui j'ai mis toute mon affection.\n- Mt 3,16-17"
+        },
+        {
+          "name": "Noces de Cana",
+          "intro": "Le vin ayant manqué, la mère de Jésus lui dit: Ils n'ont plus de vin. Jésus lui répondit: Femme, qu'y a-t-il entre moi et toi? Mon heure n'est pas encore venue. Sa mère dit aux serviteurs: Faites ce qu'il vous dira.\n- Jn 2,3-5"
+        },
+        {
+          "name": "Annonce du Royaume",
+          "intro": "Le temps est accompli, et le royaume de Dieu est proche. Repentez-vous, et croyez à la bonne nouvelle.\n- Mc 1,15\n\nHeureux les pauvres en esprit, car le royaume des cieux est à eux.\n- Mt 5,3"
+        },
+        {
+          "name": "Transfiguration",
+          "intro": "Six jours après, Jésus prit avec lui Pierre, Jacques, et Jean, son frère, et il les conduisit à l'écart sur une haute montagne. Il fut transfiguré devant eux; son visage resplendit comme le soleil, et ses vêtements devinrent blancs comme la lumière. Une nuée lumineuse les couvrit. Et voici, une voix fit entendre de la nuée ces paroles: Celui-ci est mon Fils bien-aimé; écoutez-le!\n- Mt 17,1-2.5"
+        },
+        {
+          "name": "Institution de l'Eucharistie",
+          "intro": "Il prit du pain, et, après avoir rendu grâces, il le rompit, et le leur donna, en disant: Ceci est mon corps, donné pour vous; faites ceci en mémoire de moi. Il prit de même la coupe, après le souper, et la leur donna, en disant: Cette coupe est la nouvelle alliance en mon sang, qui est répandu pour vous.\n- Lc 22,19-20"
+        }
+      ]
+    }
+  },
+  "prayers": {
+    "sign_of_cross": {
+      "title": "Signe de Croix",
+      "text": "Au nom du Père, et du Fils, et du Saint-Esprit. Amen."
+    },
+    "opening_invocation": {
+      "title": "Invocation",
+      "text": "Dieu, viens à mon aide. Seigneur, à notre secours.\nGloire au Père, et au Fils, et au Saint-Esprit. Comme il était au commencement, maintenant et toujours, et dans les siècles des siècles. Amen."
+    },
+    "glory_be": {
+      "title": "Gloire au Père",
+      "text": "Gloire au Père, et au Fils, et au Saint-Esprit. Comme il était au commencement, maintenant et toujours, et dans les siècles des siècles. Amen."
+    },
+    "our_father": {
+      "title": "Notre Père",
+      "text": "Notre Père, qui es aux cieux, que ton nom soit sanctifié, que ton règne vienne, que ta volonté soit faite sur la terre comme au ciel. Donne-nous aujourd'hui notre pain de ce jour. Pardonne-nous nos offenses, comme nous pardonnons aussi à ceux qui nous ont offensés. Et ne nous soumets pas à la tentation, mais délivre-nous du mal. Amen."
+    },
+    "hail_mary": {
+      "title": "Je vous salue Marie",
+      "text": "Je vous salue, Marie, pleine de grâce; le Seigneur est avec vous. Vous êtes bénie entre toutes les femmes, et Jésus, le fruit de vos entrailles, est béni. Sainte Marie, Mère de Dieu, priez pour nous, pauvres pécheurs, maintenant et à l'heure de notre mort. Amen."
+    },
+    "fatima": {
+      "title": "Prière de Fatima",
+      "text": "Ô mon Jésus, pardonnez-nous nos péchés, préservez-nous du feu de l'enfer, et conduisez au Ciel toutes les âmes, surtout celles qui ont le plus besoin de votre miséricorde."
+    },
+    "hail_holy_queen": {
+      "title": "Salve Regina",
+      "text": "Je vous salue, Reine, Mère de miséricorde, notre vie, notre douceur, notre espérance, salut. Enfants d'Ève exilés, nous crions vers vous. Vers vous nous soupirons, gémissant et pleurant dans cette vallée de larmes. Ô vous, notre avocate, tournez vers nous vos regards miséricordieux. Et, après cet exil, montrez-nous Jésus, le fruit béni de vos entrailles. Ô clémente, ô miséricordieuse, ô douce Vierge Marie. Priez pour nous, sainte Mère de Dieu, afin que nous devenions dignes des promesses de Jésus-Christ."
+    },
+    "closing_dialogue": {
+      "title": "Dialogue de conclusion",
+      "text": "V. Priez pour nous, sainte Mère de Dieu.\nR. Afin que nous devenions dignes des promesses de Jésus-Christ.\n\nPrions: Dieu tout-puissant et éternel, qui avez préparé le corps et l'âme de la glorieuse Vierge Marie, Mère de votre Fils, afin qu'elle devienne une demeure digne de lui, par la coopération du Saint-Esprit, accordez que, célébrant son souvenir avec joie, nous soyons délivrés, par sa pieuse intercession, des maux présents et de la mort éternelle. Par le même Jésus-Christ notre Seigneur. Amen."
+    },
+    "litany_of_loreto": {
+      "title": "Litanies de Lorette",
+      "text": "Seigneur, ayez pitié de nous. Ô Christ, ayez pitié de nous. Seigneur, ayez pitié de nous.\nÔ Christ, écoutez-nous. Ô Christ, exaucez-nous.\nPère céleste, qui êtes Dieu, ayez pitié de nous.\nFils, Rédempteur du monde, qui êtes Dieu, ayez pitié de nous.\nEsprit-Saint, qui êtes Dieu, ayez pitié de nous.\nTrinité Sainte, qui êtes un seul Dieu, ayez pitié de nous.\nSainte Marie, priez pour nous.\nSainte Mère de Dieu, priez pour nous.\nSainte Vierge des vierges, priez pour nous.\nMère du Christ, priez pour nous.\nMère de la divine grâce, priez pour nous.\nMère très pure, priez pour nous.\nMère très chaste, priez pour nous.\nMère sans tache, priez pour nous.\nMère sans corruption, priez pour nous.\nMère aimable, priez pour nous.\nMère admirable, priez pour nous.\nMère du bon Conseil, priez pour nous.\nMère du Créateur, priez pour nous.\nMère du Sauveur, priez pour nous.\nVierge très prudente, priez pour nous.\nVierge digne de vénération, priez pour nous.\nVierge digne de louange, priez pour nous.\nVierge puissante, priez pour nous.\nVierge clémente, priez pour nous.\nVierge fidèle, priez pour nous.\nMiroir de justice, priez pour nous.\nSiège de la sagesse, priez pour nous.\nCause de notre joie, priez pour nous.\nVase spirituel, priez pour nous.\nVase digne d'honneur, priez pour nous.\nVase insigne de dévotion, priez pour nous.\nRose mystique, priez pour nous.\nTour de David, priez pour nous.\nTour d'ivoire, priez pour nous.\nMaison d'or, priez pour nous.\nArche d'alliance, priez pour nous.\nPorte du ciel, priez pour nous.\nÉtoile du matin, priez pour nous.\nSalut des infirmes, priez pour nous.\nRefuge des pécheurs, priez pour nous.\nConsolatrice des affligés, priez pour nous.\nSecours des chrétiens, priez pour nous.\nReine des anges, priez pour nous.\nReine des patriarches, priez pour nous.\nReine des prophètes, priez pour nous.\nReine des apôtres, priez pour nous.\nReine des martyrs, priez pour nous.\nReine des confesseurs, priez pour nous.\nReine des vierges, priez pour nous.\nReine de tous les saints, priez pour nous.\nReine conçue sans le péché originel, priez pour nous.\nReine élevée au ciel, priez pour nous.\nReine du très saint Rosaire, priez pour nous.\nReine de la paix, priez pour nous.\nAgneau de Dieu, qui effacez les péchés du monde, pardonnez-nous, Seigneur.\nAgneau de Dieu, qui effacez les péchés du monde, exaucez-nous, Seigneur.\nAgneau de Dieu, qui effacez les péchés du monde, ayez pitié de nous.\nV. Priez pour nous, sainte Mère de Dieu.\nR. Afin que nous devenions dignes des promesses de Jésus-Christ.\nPrions: Dieu tout-puissant et éternel, qui avez préparé le corps et l'âme de la glorieuse Vierge Marie, Mère de votre Fils, afin qu'elle devienne une demeure digne de lui, par la coopération du Saint-Esprit, accordez que, célébrant son souvenir avec joie, nous soyons délivrés, par sa pieuse intercession, des maux présents et de la mort éternelle. Par le Christ notre Seigneur. Amen."
+    },
+    "apostles_creed": {
+      "title": "Symbole des Apôtres",
+      "text": "Je crois en Dieu, le Père tout-puissant, Créateur du ciel et de la terre. Et en Jésus-Christ, son Fils unique, notre Seigneur, qui a été conçu du Saint-Esprit, est né de la Vierge Marie, a souffert sous Ponce Pilate, a été crucifié, est mort, a été enseveli, est descendu aux enfers, le troisième jour est ressuscité des morts, est monté aux cieux, est assis à la droite de Dieu le Père tout-puissant, d'où il viendra juger les vivants et les morts. Je crois en l'Esprit-Saint, à la sainte Église catholique, à la communion des saints, à la rémission des péchés, à la résurrection de la chair, à la vie éternelle. Amen."
+    }
+  },
+  "extra_prayers": []
+}

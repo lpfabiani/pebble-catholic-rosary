@@ -2,6 +2,82 @@
 
 All notable changes to Catholic Rosary will be documented in this file.
 
+## Roadmap
+
+Small improvements planned for upcoming 1.x releases (subject to change):
+
+- **1.4**
+  - Populate the Prayer Drawer's Extra Prayers (Memorare, Prayer to St. Michael, Anima
+    Christi, Angelus) — the slot already exists in the pack format and download path,
+    just unused.
+  - Show liturgical color or feast rank alongside the Daily Readings day title.
+- **1.5**
+  - Daily prayer reminder via Pebble's timeline/wakeup API, configurable only from the
+    phone (choice of weekdays and time).
+  - Stats screen at the end of the Rosary menu: streak counter, prayers in the last
+    week/month.
+
+## [1.3.0] - 2026-08-25
+
+### Added
+
+- **Four new prayer languages — Spanish, French, Italian, German** — join English
+  (American), English (Traditional), and Latin, selectable from the watch (Settings →
+  Appearance → Language) or the phone app.
+- **Menus, tracker, and Daily Readings structure now localize**, not just prayer text.
+  The watch batch-fetches a small "chrome strings" blob from the phone once per
+  non-builtin language — main menu labels, the Rosary sub-menu (mystery family names,
+  day-of-week hints, "Resume"/"Today's Mystery"), the Tracker's Jump-to menu and
+  "Rosary complete" screen, and the Daily Readings menu (day picker, section labels).
+  English stays fully compiled-in and offline, and also serves as the fallback shown
+  before a fetch completes (e.g. right after launch) or if one never does. Not
+  available on Aplite (no Reader window, consistent with the rest of the download path).
+- **First-run Traditional/Complete explainer** — shown once, the first time the Rosary
+  sub-menu is opened, explaining how the two modes differ before the user picks a
+  mystery. Reuses the Reader window (static text, no network) so it looks and scrolls
+  consistently with the rest of the app; not shown on Aplite (no Reader window there).
+- **Rosary sub-menu's mode shortcut now opens the full Praying settings** instead of
+  just toggling Rosary Mode in place — every Praying setting (Auto-advance, Fatima
+  Prayer, Vibration, Rosary Mode, Dark Praying) is reachable from there now, not just
+  the mode.
+- **Daily Readings content now comes from [Evangelizo.org](https://evangelizo.org)
+  for every language**, not just Spanish/French/Italian/German — its public reader feed
+  serves an open CORS header, so it doesn't need the JSONP workaround Universalis'
+  feed requires. Latin has no Evangelizo lectionary of its own, so it falls back to
+  English text (same as both English variants, which already shared identical readings
+  — this isn't part of the traditional/modern prayer-wording split). Universalis is now
+  disabled (commented out, not deleted, in `src/pkjs/index.js`) rather than removed
+  outright, so English can be switched back to it later if ever needed. Evangelizo's
+  feed has no separate Gospel Acclamation text, so that row is hidden on every day for
+  every language, same as any other section that genuinely isn't available.
+
+### Fixed
+
+- **Settings could silently revert a watch-only change.** The phone's config page always
+  opened pre-filled from whatever was last *saved on the phone*, not the watch's actual
+  current settings — so changing something only on the watch (Settings menu, or the
+  Rosary sub-menu's mode shortcut) and later opening the phone app and pressing Save
+  without touching that field would quietly undo it. The watch now reports its current
+  settings to the phone on every launch/reconnect and after every local change, and the
+  phone stores them into Clay's own settings storage, so the config page reflects
+  reality the next time it's opened.
+- Switching between Settings categories (Appearance/Praying/About) without leaving the
+  Settings window could show a stale category's rows instead of the one just tapped.
+- Mystery names, the Rosary/Prayer Drawer's prayer titles, and `lang_ui()`'s strings
+  (Introduction/Conclusion/Resume/day abbreviations/etc.) never actually checked a
+  non-English language at all — always English regardless of the selected language.
+  Fixed alongside the chrome-strings work above.
+
+### Known gaps
+
+- The Settings menu's own internal labels (category names, individual setting rows) and
+  Reader error messages (Bluetooth/timeout/parse errors) are still English-only,
+  deliberately deferred.
+- No formal confirmation from Evangelizo.org that redistributing their feed content in
+  this app is acceptable — their reader endpoint is openly documented and clearly meant
+  for embedding (open CORS, a public "try it online" page), which is a strong signal but
+  not a substitute for asking; worth following up on directly.
+
 ## [1.2.0] - 2026-08-23
 
 ### Added

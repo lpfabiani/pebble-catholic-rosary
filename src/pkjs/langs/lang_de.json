@@ -1,0 +1,215 @@
+{
+  "metadata": {
+    "language_code": "de",
+    "language_name": "German",
+    "version": 1
+  },
+  "ui": {
+    "introduction": "Einleitung",
+    "conclusion": "Abschluss",
+    "pause_reflection": "Pause zur Besinnung",
+    "resume": "Fortsetzen",
+    "today_mystery": "Heutiges Geheimnis",
+    "rosary": "Rosenkranz",
+    "prayer_drawer": "Gebete",
+    "all_rosary_prayers": "Alle Gebete",
+    "days": [
+      "So",
+      "Mo",
+      "Di",
+      "Mi",
+      "Do",
+      "Fr",
+      "Sa"
+    ],
+    "daily_readings": "Tageslesungen",
+    "settings": "Einstellungen",
+    "jump_to": "Springe zu",
+    "rosary_complete": "Rosenkranz vollendet\n\nEhre sei dem Vater",
+    "praying": "Gebet",
+    "choose_day": "Tag wählen",
+    "today": "Heute",
+    "reading_1": "1. Lesung",
+    "reading_psalm": "Psalm",
+    "reading_2": "2. Lesung",
+    "reading_ga": "Halleluja",
+    "reading_gospel": "Evangelium",
+    "settings_appearance": "Erscheinungsbild",
+    "settings_about": "Über",
+    "settings_appearance_sub": "Sprache, Design, Größe",
+    "settings_praying_sub": "Fortschritt, Vibration...",
+    "settings_version": "Version",
+    "settings_language": "Sprache",
+    "settings_theme": "Design",
+    "settings_text_size": "Textgröße",
+    "settings_beads": "Perlen",
+    "theme_dark": "Dunkel",
+    "theme_light": "Hell",
+    "theme_color": "Farbe",
+    "font_small": "Klein",
+    "font_medium": "Mittel",
+    "font_large": "Groß",
+    "settings_auto_advance": "Auto-Fortschritt",
+    "value_off": "Aus",
+    "value_on": "Ein",
+    "auto_next": "Nächstes",
+    "auto_next_open": "Nächst.+Öffnen",
+    "settings_fatima": "Fatima-Gebet",
+    "settings_vibration": "Vibration",
+    "vib_low": "Niedrig",
+    "vib_high": "Hoch",
+    "settings_rosary_mode": "Rosenkranz-Modus",
+    "mode_traditional": "Traditionell",
+    "mode_complete": "Komplett",
+    "settings_dark_praying": "Dunkles Beten"
+  },
+  "mysteries": {
+    "joyful": {
+      "name": "Freudenreicher Rosenkranz",
+      "short": "Freudenreich",
+      "mysteries": [
+        {
+          "name": "Verkündigung des Herrn",
+          "intro": "Der Engel Gabriel wurde von Gott in eine Stadt in Galiläa namens Nazaret gesandt, zu einer Jungfrau, die mit einem Mann namens Josef aus dem Haus David verlobt war; der Name der Jungfrau war Maria. Und der Engel trat bei ihr ein und sprach: Sei gegrüßt, du Begnadete, der Herr ist mit dir.\n- Lk 1,26-28"
+        },
+        {
+          "name": "Heimsuchung Mariens",
+          "intro": "Als Elisabet den Gruß Marias hörte, hüpfte das Kind in ihrem Leib. Da wurde Elisabet vom Heiligen Geist erfüllt und rief mit lauter Stimme: Gesegnet bist du unter den Frauen, und gesegnet ist die Frucht deines Leibes.\n- Lk 1,41-42"
+        },
+        {
+          "name": "Geburt Jesu",
+          "intro": "Während sie dort waren, kam für Maria die Zeit ihrer Niederkunft, und sie gebar ihren Sohn, den Erstgeborenen. Sie wickelte ihn in Windeln und legte ihn in eine Krippe, weil in der Herberge kein Platz für sie war.\n- Lk 2,6-7"
+        },
+        {
+          "name": "Darstellung des Herrn",
+          "intro": "Als die Tage ihrer Reinigung nach dem Gesetz des Mose erfüllt waren, brachten sie ihn nach Jerusalem, um ihn dem Herrn darzustellen. Simeon nahm ihn auf seine Arme, pries Gott und sprach: Nun lässt du, Herr, deinen Diener, wie du gesagt hast, in Frieden scheiden; denn meine Augen haben dein Heil gesehen.\n- Lk 2,22.28-30"
+        },
+        {
+          "name": "Wiederfinden im Tempel",
+          "intro": "Nach drei Tagen fanden sie ihn im Tempel; er saß mitten unter den Lehrern, hörte ihnen zu und stellte Fragen. Alle, die ihn hörten, waren erstaunt über sein Verständnis und seine Antworten.\n- Lk 2,46-47"
+        }
+      ]
+    },
+    "sorrowful": {
+      "name": "Schmerzhafter Rosenkranz",
+      "short": "Schmerzhaft",
+      "mysteries": [
+        {
+          "name": "Todesangst Jesu am Ölberg",
+          "intro": "Vater, wenn du willst, nimm diesen Kelch von mir; doch nicht mein, sondern dein Wille geschehe. Da erschien ihm ein Engel vom Himmel und stärkte ihn. Und in Todesangst betete er noch inständiger, und sein Schweiß wurde wie Blutstropfen, die auf die Erde fielen.\n- Lk 22,42-44"
+        },
+        {
+          "name": "Geißelung Jesu",
+          "intro": "Da ließ Pilatus Jesus ergreifen und geißeln.\n- Joh 19,1\n\nEr wurde durchbohrt wegen unserer Verbrechen, zerschlagen wegen unserer Sünden. Durch seine Wunden sind wir geheilt.\n- Jes 53,5"
+        },
+        {
+          "name": "Dornenkrönung Jesu",
+          "intro": "Sie zogen ihm einen scharlachroten Mantel an, flochten aus Dornen eine Krone und setzten sie ihm auf, und in seine rechte Hand gaben sie einen Stab. Sie fielen vor ihm auf die Knie und verspotteten ihn: Heil dir, König der Juden!\n- Mt 27,28-29"
+        },
+        {
+          "name": "Kreuztragung Jesu",
+          "intro": "Er selbst trug das Kreuz und ging hinaus zur sogenannten Schädelstätte, die auf Hebräisch Golgota heißt.\n- Joh 19,17\n\nWer mir nachfolgen will, verleugne sich selbst, nehme täglich sein Kreuz auf sich und folge mir nach.\n- Lk 9,23"
+        },
+        {
+          "name": "Kreuzigung und Tod Jesu",
+          "intro": "Danach, im Wissen, dass nun alles vollbracht war, sagte Jesus, damit sich die Schrift erfülle: Mich dürstet. Da tauchten sie einen Schwamm in den Essig, steckten ihn auf einen Ysopzweig und hielten ihn an seinen Mund. Als Jesus den Essig genommen hatte, sprach er: Es ist vollbracht. Und er neigte das Haupt und gab seinen Geist auf.\n- Joh 19,28-30"
+        }
+      ]
+    },
+    "glorious": {
+      "name": "Glorreicher Rosenkranz",
+      "short": "Glorreich",
+      "mysteries": [
+        {
+          "name": "Auferstehung Jesu",
+          "intro": "Als sie das Grab betraten, sahen sie einen jungen Mann zur Rechten sitzen, bekleidet mit einem weißen Gewand, und sie erschraken. Er aber sagte zu ihnen: Erschreckt nicht! Ihr sucht Jesus von Nazaret, den Gekreuzigten. Er ist auferstanden, er ist nicht hier.\n- Mk 16,5-6"
+        },
+        {
+          "name": "Himmelfahrt Jesu",
+          "intro": "Nach diesen Worten wurde er vor ihren Augen emporgehoben, und eine Wolke nahm ihn auf und entzog ihn ihren Blicken. Und während sie ihm nachschauten, wie er zum Himmel emporstieg, siehe, da standen zwei Männer in weißen Gewändern bei ihnen und sagten: Ihr Männer von Galiläa, was steht ihr da und schaut zum Himmel empor? Dieser Jesus, der von euch weg in den Himmel aufgenommen wurde, wird ebenso wiederkommen, wie ihr ihn habt zum Himmel hingehen sehen.\n- Apg 1,9-11"
+        },
+        {
+          "name": "Herabkunft des Heiligen Geistes",
+          "intro": "Als der Pfingsttag gekommen war, befanden sich alle am gleichen Ort. Da kam plötzlich vom Himmel her ein Brausen, wie von einem gewaltigen Sturm, und erfüllte das ganze Haus, in dem sie waren. Und es erschienen ihnen Zungen wie von Feuer, die sich verteilten, und auf jeden von ihnen ließ sich eine nieder. Alle wurden mit dem Heiligen Geist erfüllt.\n- Apg 2,1-4"
+        },
+        {
+          "name": "Aufnahme Mariens in den Himmel",
+          "intro": "Am Himmel erschien ein großes Zeichen: eine Frau, mit der Sonne bekleidet, den Mond unter ihren Füßen und auf ihrem Haupt einen Kranz von zwölf Sternen.\n- Offb 12,1\n\nDenn er hat auf die Niedrigkeit seiner Magd geschaut; siehe, von nun an preisen mich selig alle Geschlechter.\n- Lk 1,48"
+        },
+        {
+          "name": "Krönung Mariens zur Himmelskönigin",
+          "intro": "Am Himmel erschien ein großes Zeichen: eine Frau, mit der Sonne bekleidet, den Mond unter ihren Füßen und auf ihrem Haupt einen Kranz von zwölf Sternen.\n- Offb 12,1\n\nDu bist der Ruhm Jerusalems, du bist die Freude Israels, du bist die Ehre unseres Volkes.\n- Jdt 15,9"
+        }
+      ]
+    },
+    "luminous": {
+      "name": "Lichtreicher Rosenkranz",
+      "short": "Lichtreich",
+      "mysteries": [
+        {
+          "name": "Taufe Jesu im Jordan",
+          "intro": "Nachdem Jesus getauft war, stieg er sogleich aus dem Wasser. Da öffnete sich der Himmel, und er sah den Geist Gottes wie eine Taube auf sich herabkommen. Und eine Stimme aus dem Himmel sprach: Das ist mein geliebter Sohn, an dem ich Wohlgefallen gefunden habe.\n- Mt 3,16-17"
+        },
+        {
+          "name": "Selbstoffenbarung Jesu zu Kana",
+          "intro": "Als der Wein ausging, sagte die Mutter Jesu zu ihm: Sie haben keinen Wein mehr. Jesus sagte zu ihr: Was willst du von mir, Frau? Meine Stunde ist noch nicht gekommen. Seine Mutter sagte zu den Dienern: Was er euch sagt, das tut.\n- Joh 2,3-5"
+        },
+        {
+          "name": "Verkündigung des Reiches Gottes",
+          "intro": "Die Zeit ist erfüllt, das Reich Gottes ist nahe. Kehrt um, und glaubt an das Evangelium.\n- Mk 1,15\n\nSelig, die arm sind vor Gott; denn ihnen gehört das Himmelreich.\n- Mt 5,3"
+        },
+        {
+          "name": "Verklärung Jesu",
+          "intro": "Nach sechs Tagen nahm Jesus Petrus, Jakobus und dessen Bruder Johannes beiseite und führte sie auf einen hohen Berg. Und er wurde vor ihren Augen verwandelt; sein Gesicht leuchtete wie die Sonne, und seine Kleider wurden weiß wie das Licht. Da war eine leuchtende Wolke, die sie überschattete, und eine Stimme aus der Wolke sprach: Das ist mein geliebter Sohn; auf ihn sollt ihr hören.\n- Mt 17,1-2.5"
+        },
+        {
+          "name": "Einsetzung der Eucharistie",
+          "intro": "Er nahm das Brot, sprach das Dankgebet, brach das Brot und gab es ihnen mit den Worten: Das ist mein Leib, der für euch hingegeben wird. Tut dies zu meinem Gedächtnis. Ebenso nahm er nach dem Mahl den Kelch und sagte: Dieser Kelch ist der Neue Bund in meinem Blut, das für euch vergossen wird.\n- Lk 22,19-20"
+        }
+      ]
+    }
+  },
+  "prayers": {
+    "sign_of_cross": {
+      "title": "Kreuzzeichen",
+      "text": "Im Namen des Vaters und des Sohnes und des Heiligen Geistes. Amen."
+    },
+    "opening_invocation": {
+      "title": "Eröffnung",
+      "text": "O Gott, komm mir zu Hilfe. Herr, eile mir zu helfen.\nEhre sei dem Vater und dem Sohn und dem Heiligen Geist, wie im Anfang, so auch jetzt und alle Zeit und in Ewigkeit. Amen."
+    },
+    "glory_be": {
+      "title": "Ehre sei dem Vater",
+      "text": "Ehre sei dem Vater und dem Sohn und dem Heiligen Geist, wie im Anfang, so auch jetzt und alle Zeit und in Ewigkeit. Amen."
+    },
+    "our_father": {
+      "title": "Vater unser",
+      "text": "Vater unser im Himmel, geheiligt werde dein Name. Dein Reich komme. Dein Wille geschehe, wie im Himmel so auf Erden. Unser tägliches Brot gib uns heute. Und vergib uns unsere Schuld, wie auch wir vergeben unseren Schuldigern. Und führe uns nicht in Versuchung, sondern erlöse uns von dem Bösen. Amen."
+    },
+    "hail_mary": {
+      "title": "Gegrüßet seist du, Maria",
+      "text": "Gegrüßet seist du, Maria, voll der Gnade, der Herr ist mit dir. Du bist gebenedeit unter den Frauen, und gebenedeit ist die Frucht deines Leibes, Jesus. Heilige Maria, Mutter Gottes, bitte für uns Sünder, jetzt und in der Stunde unseres Todes. Amen."
+    },
+    "fatima": {
+      "title": "Fatima-Gebet",
+      "text": "O mein Jesus, verzeih uns unsere Sünden, bewahre uns vor dem Feuer der Hölle, führe alle Seelen in den Himmel, besonders jene, die deiner Barmherzigkeit am meisten bedürfen."
+    },
+    "hail_holy_queen": {
+      "title": "Salve Regina",
+      "text": "Sei gegrüßt, o Königin, Mutter der Barmherzigkeit, unser Leben, unsre Wonne und unsre Hoffnung, sei gegrüßt. Zu dir rufen wir verbannte Kinder Evas; zu dir seufzen wir trauernd und weinend in diesem Tal der Tränen. Wohlan denn, unsere Fürsprecherin, wende deine barmherzigen Augen uns zu und nach diesem Elend zeige uns Jesus, die gebenedeite Frucht deines Leibes. O gütige, o milde, o süße Jungfrau Maria! Bitte für uns, heilige Gottesgebärerin. Auf dass wir würdig werden der Verheißungen Christi."
+    },
+    "closing_dialogue": {
+      "title": "Schlussgebet",
+      "text": "V. Bitte für uns, heilige Gottesgebärerin.\nA. Auf dass wir würdig werden der Verheißungen Christi.\n\nLasset uns beten: Allmächtiger, ewiger Gott, du hast den Leib und die Seele der glorreichen Jungfrau und Mutter Maria zu einer würdigen Wohnung deines Sohnes bereitet. Wir bitten dich: Wie wir uns freuen an ihrem Gedächtnis, so lass uns durch ihre gütige Fürsprache erlöst werden von allem Bösen auf Erden und gelangen zur ewigen Freude im Himmel. Durch Christus, unseren Herrn. Amen."
+    },
+    "litany_of_loreto": {
+      "title": "Lauretanische Litanei",
+      "text": "Herr, erbarme dich. Christus, erbarme dich. Herr, erbarme dich.\nChristus, höre uns. Christus, erhöre uns.\nGott Vater im Himmel, erbarme dich unser.\nGott Sohn, Erlöser der Welt, erbarme dich unser.\nGott Heiliger Geist, erbarme dich unser.\nHeiliger dreifaltiger Gott, erbarme dich unser.\nHeilige Maria, bitte für uns.\nHeilige Gottesmutter, bitte für uns.\nHeilige Jungfrau der Jungfrauen, bitte für uns.\nMutter Christi, bitte für uns.\nMutter der Kirche, bitte für uns.\nMutter der göttlichen Gnade, bitte für uns.\nDu reinste Mutter, bitte für uns.\nDu keuscheste Mutter, bitte für uns.\nDu unversehrte Mutter, bitte für uns.\nDu unbefleckte Mutter, bitte für uns.\nDu liebenswürdige Mutter, bitte für uns.\nDu wunderbare Mutter, bitte für uns.\nMutter des guten Rates, bitte für uns.\nMutter des Schöpfers, bitte für uns.\nMutter des Heilands, bitte für uns.\nDu weise Jungfrau, bitte für uns.\nDu ehrwürdige Jungfrau, bitte für uns.\nDu lobwürdige Jungfrau, bitte für uns.\nDu mächtige Jungfrau, bitte für uns.\nDu gütige Jungfrau, bitte für uns.\nDu getreue Jungfrau, bitte für uns.\nDu Spiegel priesterlichen Lebens, bitte für uns.\nDu Sitz der Weisheit, bitte für uns.\nDu Ursache unsrer Freude, bitte für uns.\nDu geistliches Gefäß, bitte für uns.\nDu hochwürdiges Gefäß, bitte für uns.\nDu ausnehmendes Gefäß der Andacht, bitte für uns.\nDu geheimnisvolle Rose, bitte für uns.\nDu Turm Davids, bitte für uns.\nDu elfenbeinerner Turm, bitte für uns.\nDu goldenes Haus, bitte für uns.\nDu Bundeslade, bitte für uns.\nDu Pforte des Himmels, bitte für uns.\nDu Morgenstern, bitte für uns.\nDu Heil der Kranken, bitte für uns.\nDu Zuflucht der Sünder, bitte für uns.\nDu Trösterin der Betrübten, bitte für uns.\nDu Hilfe der Christen, bitte für uns.\nDu Königin der Engel, bitte für uns.\nDu Königin der Patriarchen, bitte für uns.\nDu Königin der Propheten, bitte für uns.\nDu Königin der Apostel, bitte für uns.\nDu Königin der Märtyrer, bitte für uns.\nDu Königin der Bekenner, bitte für uns.\nDu Königin der Jungfrauen, bitte für uns.\nDu Königin aller Heiligen, bitte für uns.\nDu Königin, ohne Erbsünde empfangen, bitte für uns.\nDu Königin, aufgenommen in den Himmel, bitte für uns.\nDu Königin des heiligen Rosenkranzes, bitte für uns.\nDu Königin des Friedens, bitte für uns.\nLamm Gottes, du nimmst hinweg die Sünden der Welt: verschone uns, o Herr.\nLamm Gottes, du nimmst hinweg die Sünden der Welt: erhöre uns, o Herr.\nLamm Gottes, du nimmst hinweg die Sünden der Welt: erbarme dich unser.\nV. Bitte für uns, heilige Gottesgebärerin.\nA. Auf dass wir würdig werden der Verheißungen Christi.\nAllmächtiger, ewiger Gott, du hast den Leib und die Seele der glorreichen Jungfrau und Mutter Maria zu einer würdigen Wohnung deines Sohnes bereitet. Wir bitten dich: Wie wir uns freuen an ihrem Gedächtnis, so lass uns durch ihre gütige Fürsprache erlöst werden von allem Bösen auf Erden und gelangen zur ewigen Freude im Himmel. Durch Christus, unseren Herrn. Amen."
+    },
+    "apostles_creed": {
+      "title": "Apostolisches Glaubensbekenntnis",
+      "text": "Ich glaube an Gott, den Vater, den Allmächtigen, den Schöpfer des Himmels und der Erde, und an Jesus Christus, seinen eingeborenen Sohn, unsern Herrn, empfangen durch den Heiligen Geist, geboren von der Jungfrau Maria, gelitten unter Pontius Pilatus, gekreuzigt, gestorben und begraben, hinabgestiegen in das Reich des Todes, am dritten Tage auferstanden von den Toten, aufgefahren in den Himmel, er sitzt zur Rechten Gottes, des allmächtigen Vaters, von dort wird er kommen, zu richten die Lebenden und die Toten. Ich glaube an den Heiligen Geist, die heilige katholische Kirche, Gemeinschaft der Heiligen, Vergebung der Sünden, Auferstehung der Toten und das ewige Leben. Amen."
+    }
+  },
+  "extra_prayers": []
+}

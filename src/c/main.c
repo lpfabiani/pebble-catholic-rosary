@@ -1,5 +1,6 @@
 #include <pebble.h>
 #include <stddef.h>
+#include <string.h>
 #include "rosary_data.h"
 #include "lang_pack.h"
 #include "window_menu.h"
@@ -72,6 +73,152 @@ void app_request_prayer(int32_t prayer_id) {
   } else {
     APP_LOG(APP_LOG_LEVEL_WARNING, "PrayerRequest outbox busy (%d)", result);
   }
+}
+
+#if !defined(PBL_PLATFORM_APLITE)
+
+#define CHROME_RETRY_MS      3000
+#define CHROME_MAX_RETRIES   3
+/** Delay before the FIRST ChromeRequest attempt.  Both callers (init() and a language
+ *  change) send settings to the phone immediately beforehand, and AppMessage allows only
+ *  one outbound message in flight — sending synchronously here would reliably hit
+ *  APP_MSG_BUSY and waste the first attempt.  Deferring briefly lets that send drain. */
+#define CHROME_INITIAL_DELAY_MS 500
+
+/** Retry timer for an unanswered ChromeRequest, or NULL. */
+static AppTimer *s_chrome_retry_timer;
+/** Retry attempts made so far for the current language's chrome fetch. */
+static int        s_chrome_retry_count;
+
+static void prv_send_chrome_request(void);
+static void prv_chrome_retry_timeout(void *ctx);
+
+/**
+ * @brief Send one ChromeRequest attempt and (re)schedule the retry timer.
+ * @details Internal to the retry mechanism — does NOT reset s_chrome_retry_count, so
+ *          both the initial send and every retry go through here while sharing one
+ *          counter. app_request_chrome() (the public entry point, called on an actual
+ *          language change) resets the count first and then calls this.
+ * @return void
+ */
+static void prv_send_chrome_request(void) {
+  const char *code = lang_current_code();
+
+  APP_LOG(APP_LOG_LEVEL_INFO, "Sending ChromeRequest for '%s' (attempt %d)",
+          code, s_chrome_retry_count + 1);
+
+  DictionaryIterator *iter;
+  AppMessageResult result = app_message_outbox_begin(&iter);
+  if (result == APP_MSG_OK) {
+    dict_write_int32(iter, MESSAGE_KEY_ChromeRequest, 1);
+    dict_write_cstring(iter, MESSAGE_KEY_PrayerLang, code);
+    app_message_outbox_send();
+    s_chrome_retry_count++;
+  } else {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "ChromeRequest outbox busy (%d)", result);
+  }
+  s_chrome_retry_timer = app_timer_register(CHROME_RETRY_MS, prv_chrome_retry_timeout, NULL);
+}
+
+static void prv_chrome_retry_timeout(void *ctx) {
+  (void)ctx;
+  s_chrome_retry_timer = NULL;
+  if (lang_chrome_is_loaded()) return;  // arrived while the timer was pending
+  if (s_chrome_retry_count >= CHROME_MAX_RETRIES) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "ChromeRequest gave up after %d attempts",
+            s_chrome_retry_count);
+    return;
+  }
+  prv_send_chrome_request();
+}
+
+/**
+ * @brief Request the batch "chrome strings" blob (menu/tracker/readings-menu labels) for
+ *        the current language.
+ * @details No-op for the compiled-in language ("en-us") — chrome for that language is
+ *          always the compiled-in English text, never fetched.  Otherwise sends a
+ *          ChromeRequest; the phone replies once with all CHROME_COUNT fields (see
+ *          buildChromeResponse() in src/pkjs/index.js and lang_chrome_received() in
+ *          lang_pack.c).  Sends MESSAGE_KEY_PrayerLang alongside the request — reused
+ *          from the prayer-fetch protocol rather than adding a redundant key, since both
+ *          requests carry identical "language code for this fetch" semantics and pkjs
+ *          tells them apart by which of ChromeRequest/PrayerRequest is present.
+ *
+ *          The first attempt is deferred by CHROME_INITIAL_DELAY_MS rather than sent
+ *          inline, because both callers send settings to the phone immediately before
+ *          calling this and only one AppMessage may be in flight at a time.
+ *
+ *          Retries up to CHROME_MAX_RETRIES times, CHROME_RETRY_MS apart, if no
+ *          ChromeResponse arrives — this covers the request racing the phone's own JS
+ *          environment coming up (AppMessage can report a successful send at the
+ *          Bluetooth level before pkjs has even registered its 'appmessage' listener, so
+ *          a lost first attempt there is expected, not exceptional).  The retry is
+ *          cancelled from prv_inbox_received() as soon as a ChromeResponse arrives, and
+ *          reset by every fresh call here (a real language change should start its own
+ *          retry cycle, not inherit a stale one).
+ *
+ *          Called once at startup and after every language change.  Not compiled on
+ *          aplite: no Reader, and lang_prayer_title()/lang_ui() etc. never check the
+ *          chrome cache there either (same "aplite always shows English" precedent as
+ *          the rest of the download path).
+ * @return void
+ */
+void app_request_chrome(void) {
+  if (strcmp(lang_current_code(), "en-us") == 0) return;
+
+  if (s_chrome_retry_timer) {
+    app_timer_cancel(s_chrome_retry_timer);
+    s_chrome_retry_timer = NULL;
+  }
+  s_chrome_retry_count = 0;
+  // Deferred rather than sent inline — see CHROME_INITIAL_DELAY_MS.
+  s_chrome_retry_timer =
+      app_timer_register(CHROME_INITIAL_DELAY_MS, prv_chrome_retry_timeout, NULL);
+}
+#endif /* !PBL_PLATFORM_APLITE */
+
+/**
+ * @brief Report the watch's current settings to the phone.
+ * @details Sends every phone-configurable setting (Language index, Auto-advance, Theme,
+ *          Fatima Prayer, Vibration level, Rosary Mode, Font Size, and Dark Praying when
+ *          built in) as a single AppMessage, using the same MESSAGE_KEY_Setting* keys the
+ *          phone uses to push settings the other way.  pkjs recognises this direction and
+ *          writes the values into Clay's own settings storage (clay.setSettings()) rather
+ *          than applying them locally — this closes the settings sync loop: without it,
+ *          Clay's config page always opens pre-filled from whatever was last *saved on
+ *          the phone*, so a setting changed only on the watch (e.g. via the Settings menu
+ *          or the Rosary sub-menu's Mode quick-toggle) would be silently reverted the next
+ *          time the user opened the phone app and pressed Save without touching that
+ *          field. Called once at startup (init()) and after every local settings change.
+ * @return void
+ */
+void app_send_settings_to_phone(void) {
+  const char *code = lang_current_code();
+  int32_t lang_index = 0;
+  for (int i = 0; i < lang_list_count(); i++) {
+    const LangListEntry *e = lang_list_get(i);
+    if (e && strcmp(e->code, code) == 0) { lang_index = i; break; }
+  }
+
+  APP_LOG(APP_LOG_LEVEL_INFO, "Sending settings sync to phone");
+
+  DictionaryIterator *iter;
+  AppMessageResult result = app_message_outbox_begin(&iter);
+  if (result != APP_MSG_OK) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "Settings sync outbox busy (%d)", result);
+    return;
+  }
+  dict_write_int32(iter, MESSAGE_KEY_SettingLanguage,       lang_index);
+  dict_write_int32(iter, MESSAGE_KEY_SettingAutoAdvance,    (int32_t)g_settings.auto_advance);
+  dict_write_int32(iter, MESSAGE_KEY_SettingTheme,          (int32_t)g_settings.theme);
+  dict_write_int32(iter, MESSAGE_KEY_SettingFatimaIncluded, g_settings.fatima_included ? 1 : 0);
+  dict_write_int32(iter, MESSAGE_KEY_SettingVibration,      (int32_t)g_settings.vibration_level);
+  dict_write_int32(iter, MESSAGE_KEY_SettingRosaryMode,     (int32_t)g_settings.rosary_mode);
+  dict_write_int32(iter, MESSAGE_KEY_SettingFontSize,       (int32_t)g_settings.font_size);
+#if FEATURE_DARK_PRAYING
+  dict_write_int32(iter, MESSAGE_KEY_SettingDarkPraying,    g_settings.dark_praying ? 1 : 0);
+#endif
+  app_message_outbox_send();
 }
 
 #if TESTING
@@ -240,12 +387,19 @@ static void prv_inbox_received(DictionaryIterator *iter, void *context) {
 
   t = dict_find(iter, MESSAGE_KEY_SettingLanguage);
   if (t) {
-    // Clay sends the select's value index; order matches the bundled packs.
-    static const char *const codes[] = { "en-us", "en-trad", "la" };
+    // Clay sends the select's value index; order matches config.js's SettingLanguage
+    // options AND src/pkjs/langs/lang_manifest.json's array order — all three must stay
+    // in sync when a language is added or reordered.
+    static const char *const codes[] = {
+      "en-us", "en-trad", "la", "es", "fr", "it", "de"
+    };
     int val = (int)t->value->int32;
     if (val >= 0 && val < (int)(sizeof(codes) / sizeof(codes[0]))) {
       if (lang_set_current(codes[val])) {
         tracker_window_refresh();
+#if !defined(PBL_PLATFORM_APLITE)
+        app_request_chrome();
+#endif
       }
     }
   }
@@ -287,6 +441,28 @@ static void prv_inbox_received(DictionaryIterator *iter, void *context) {
   if (t && t->type == TUPLE_CSTRING) {
     lang_list_update(t->value->cstring);
   }
+
+  // ── Chrome strings response ───────────────────────────────────────────────────
+
+#if !defined(PBL_PLATFORM_APLITE)
+  t = dict_find(iter, MESSAGE_KEY_ChromeResponse);
+  if (t && t->type == TUPLE_CSTRING) {
+    lang_chrome_received(t->value->cstring);
+    if (s_chrome_retry_timer) {
+      app_timer_cancel(s_chrome_retry_timer);
+      s_chrome_retry_timer = NULL;
+    }
+    // Rebuild whichever windows are currently visible and show chrome-sourced text.
+    // The main menu in particular MUST be rebuilt, not just redrawn: SimpleMenuItem
+    // stores .title/.subtitle as `const char *`, so a menu built before this response
+    // arrived is holding pointers to the compiled-in English literals and would keep
+    // rendering them forever. Anything not currently on screen picks up the change when
+    // it's next built.
+    menu_window_refresh();
+    tracker_window_refresh();
+    return;
+  }
+#endif
 
   // ── Prayer response ──────────────────────────────────────────────────────────
 
@@ -450,6 +626,13 @@ static void init(void) {
   reader_window_create();
 #endif
   window_stack_push(menu_window_get(), false);
+
+  /* Tell the phone our current settings on every launch/reconnect — see
+     app_send_settings_to_phone()'s doc comment for why this matters. */
+  app_send_settings_to_phone();
+#if !defined(PBL_PLATFORM_APLITE)
+  app_request_chrome();
+#endif
 }
 
 /**

@@ -196,13 +196,15 @@ typedef struct {
 #define PERSIST_KEY_MYSTERY    2
 #define PERSIST_KEY_SEQ_INDEX  3
 #define PERSIST_KEY_SETTINGS   5
+#define PERSIST_KEY_SEEN_MODE_EXPLAINER 8
+// Keys 10-60: reserved by lang_pack.h's LANG_PACK_KEY_HEADER/_DATA_BASE/_DATA_MAX (the
+// dormant full-pack-download path — not currently compiled, kept reserved regardless).
+// Keys 65-73: chrome-strings persistence — see CHROME_PERSIST_KEY_META/_DATA_BASE in
+// lang_pack.c (not exposed in a header; only lang_pack.c touches them).
 
 // ── Data Tables (defined in rosary_data.c) ───────────────────────────────────
 
 extern const char * const g_prayer_short_names[PRAYER_COUNT];
-
-/** Short mystery family names indexed by MysteryType (defined in rosary_data.c). */
-extern const char * const g_mystery_short_names[MYSTERY_COUNT];
 
 // ── Global Settings Instance (defined in main.c) ─────────────────────────────
 extern AppSettings g_settings;

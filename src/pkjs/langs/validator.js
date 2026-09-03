@@ -42,7 +42,22 @@ const REQUIRED_UI_KEYS = [
 ];
 
 // Optional UI keys (older packs may omit these)
-const OPTIONAL_UI_KEYS = ['prayer_drawer', 'all_rosary_prayers'];
+const OPTIONAL_UI_KEYS = [
+  'prayer_drawer', 'all_rosary_prayers',
+  // "Chrome strings" (v1.3.0+): menu/tracker/readings-menu chrome, batch-fetched by the
+  // watch once per language change (see ChromeRequest/ChromeResponse in src/c/lang_pack.c
+  // and buildChromeResponse() in src/pkjs/index.js). Optional so older packs still load.
+  'daily_readings', 'settings', 'jump_to', 'rosary_complete', 'praying', 'choose_day',
+  'today', 'reading_1', 'reading_psalm', 'reading_2', 'reading_ga', 'reading_gospel',
+  // Settings-menu chrome strings (v1.3.0 follow-up) — CS_* order in src/c/lang_pack.h.
+  'settings_appearance', 'settings_about', 'settings_appearance_sub', 'settings_praying_sub',
+  'settings_version', 'settings_language', 'settings_theme', 'settings_text_size',
+  'settings_beads', 'theme_dark', 'theme_light', 'theme_color',
+  'font_small', 'font_medium', 'font_large',
+  'settings_auto_advance', 'value_off', 'value_on', 'auto_next', 'auto_next_open',
+  'settings_fatima', 'settings_vibration', 'vib_low', 'vib_high',
+  'settings_rosary_mode', 'mode_traditional', 'mode_complete', 'settings_dark_praying',
+];
 
 let errorCount = 0;
 let warnCount  = 0;

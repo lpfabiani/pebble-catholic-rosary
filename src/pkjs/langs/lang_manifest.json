@@ -2,6 +2,10 @@
   "languages": [
     { "code": "en-us",   "name": "English (American)",    "file": "lang_en_us.json"   },
     { "code": "en-trad", "name": "English (Traditional)", "file": "lang_en_trad.json" },
-    { "code": "la",      "name": "Latin",                 "file": "lang_la.json"      }
+    { "code": "la",      "name": "Latin",                 "file": "lang_la.json"      },
+    { "code": "es",      "name": "Español",                "file": "lang_es.json"      },
+    { "code": "fr",      "name": "Français",               "file": "lang_fr.json"      },
+    { "code": "it",      "name": "Italiano",               "file": "lang_it.json"     },
+    { "code": "de",      "name": "Deutsch",                "file": "lang_de.json"      }
   ]
 }

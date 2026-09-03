@@ -10,17 +10,35 @@
 // App version shown at the end of the Settings menu. The watch firmware has no automatic
 // way to read package.json's "version" (unlike src/pkjs, which reads it directly via
 // require()) — keep this in sync by hand whenever that field is bumped.
-#define APP_VERSION "1.2.0"
+#define APP_VERSION "1.3.0"
 
 // ── Externs ───────────────────────────────────────────────────────────────────
 extern RosaryState g_state;
 void save_rosary_state(void);
 void clear_rosary_state(void);
+/**
+ * Forward declaration: send the watch's current settings to the phone.
+ * Defined in main.c.  Called after every local settings change so the phone's Clay
+ * config page — whose initial values come from its own last-saved localStorage, not a
+ * live read of the watch — reflects reality the next time it's opened, instead of
+ * silently reverting a watch-only change if the user hits Save without touching that
+ * field.
+ */
+extern void app_send_settings_to_phone(void);
+#if !defined(PBL_PLATFORM_APLITE)
+/**
+ * Forward declaration: request the batch chrome-strings blob for the current language.
+ * Defined in main.c.  Called after every language change (lang_set_current() already
+ * invalidated whatever was cached for the old language).
+ */
+extern void app_request_chrome(void);
+#endif
 
 // ── Forward declarations ──────────────────────────────────────────────────────
 static void prv_rebuild_menu(Window *window);
-static void rosary_mode_quick_toggle(int index, void *ctx);
 static void category_item_selected(int index, void *ctx);
+static void settings_category_selected(int index, void *ctx);
+static void rosary_praying_settings_selected(int index, void *ctx);
 
 // ── Main menu state ───────────────────────────────────────────────────────────
 /** Main menu window. */
@@ -139,24 +157,29 @@ static SimpleMenuSection s_language_section[1];
 
 /** Buffer for the language subtitle string. */
 static char s_sub_language[32];
-/** Buffer for the Fatima prayer on/off subtitle. */
-static char s_sub_fatima[8];
-/** Buffer for the vibration level subtitle (Off/Low/High). */
-static char s_sub_vibration[8];
+/** Buffer for the Fatima prayer on/off subtitle. Sized for the longest translated
+ *  On/Off word across all packs (e.g. "Desactivado"), not just the English "Off". */
+static char s_sub_fatima[16];
+/** Buffer for the vibration level subtitle (Off/Low/High, translated). */
+static char s_sub_vibration[16];
 #if FEATURE_DARK_PRAYING
 /** Buffer for the dark praying on/off subtitle. */
-static char s_sub_dark_praying[8];
+static char s_sub_dark_praying[16];
 #endif
-/** Buffer for the theme name subtitle. */
-static char s_sub_theme[12];
-/** Buffer for the rosary mode subtitle. */
+/** Buffer for the theme name subtitle (translated). */
+static char s_sub_theme[16];
+/** Buffer for the rosary mode subtitle (translated). */
 static char s_sub_rosary_mode[16];
-/** Buffer for the prayer text font size subtitle. */
-static char s_sub_font_size[8];
+/** Buffer for the prayer text font size subtitle (translated). */
+static char s_sub_font_size[16];
 #ifdef PBL_ROUND
-/** Buffer for the bead direction subtitle (round platforms only). */
+/** Buffer for the bead direction subtitle (round platforms only). Not translated —
+ *  CW/CCW is a niche, round-only cosmetic setting; left as a universal abbreviation. */
 static char s_sub_bead_dir[8];
 #endif
+/** Buffer for the top-level Settings window's "About" row subtitle ("Version " +
+ *  APP_VERSION — the word is translated, the version number itself is not). */
+static char s_sub_about_version[24];
 
 // ── Main menu sections ────────────────────────────────────────────────────────
 // Flat top-level: Rosary | Daily Readings | Prayer Drawer | Settings
@@ -209,6 +232,11 @@ static char              s_smart_subtitle[32];
 static char              s_resume_subtitle[40];
 /** Buffer for the Rosary Mode quick-access subtitle at the end of the Rosary sub-menu. */
 static char              s_rosary_sub_mode_subtitle[16];
+/** Buffers for the day-abbreviation subtitles under each mystery family row. */
+static char              s_sub_days_joyful[16];
+static char              s_sub_days_sorrowful[16];
+static char              s_sub_days_glorious[16];
+static char              s_sub_days_luminous[16];
 
 #if !defined(PBL_PLATFORM_APLITE)
 // ── Daily Readings items ──────────────────────────────────────────────────────
@@ -285,7 +313,12 @@ static void prv_save_settings_local(void) {
 static void language_item_selected(int index, void *ctx) {
   const LangListEntry *entry = lang_list_get(index);
   if (entry && entry->code[0]) {
-    lang_set_current(entry->code);
+    if (lang_set_current(entry->code)) {
+      app_send_settings_to_phone();
+#if !defined(PBL_PLATFORM_APLITE)
+      app_request_chrome();
+#endif
+    }
   }
   window_stack_pop(true);
 }
@@ -364,80 +397,92 @@ static void prv_build_settings_items(void) {
   snprintf(s_sub_language, sizeof(s_sub_language), "%s",
            lang_entry ? lang_entry->name : "English (US)");
   s_settings_appearance_items[0] = (SimpleMenuItem){
-    .title    = "Language",
+    .title    = lang_chrome_settings_str(CS_LANGUAGE_ROW),
     .subtitle = s_sub_language,
   };
 
+  const char *theme_names[] = {
+    lang_chrome_settings_str(CS_THEME_DARK),
+    lang_chrome_settings_str(CS_THEME_LIGHT),
 #ifdef PBL_COLOR
-  const char *theme_names[] = { "Dark", "Light", "Color" };
-#else
-  const char *theme_names[] = { "Dark", "Light" };
+    lang_chrome_settings_str(CS_THEME_COLOR),
 #endif
+  };
   snprintf(s_sub_theme, sizeof(s_sub_theme), "%s",
            (g_settings.theme < THEME_COUNT) ? theme_names[g_settings.theme] : "?");
   s_settings_appearance_items[1] = (SimpleMenuItem){
-    .title    = "Theme",
+    .title    = lang_chrome_settings_str(CS_THEME_ROW),
     .subtitle = s_sub_theme,
   };
 
-  const char *font_size_names[] = { "Small", "Medium", "Large" };
+  const char *font_size_names[] = {
+    lang_chrome_settings_str(CS_FONT_SMALL),
+    lang_chrome_settings_str(CS_FONT_MEDIUM),
+    lang_chrome_settings_str(CS_FONT_LARGE),
+  };
   snprintf(s_sub_font_size, sizeof(s_sub_font_size), "%s",
            (g_settings.font_size < FONT_SIZE_COUNT) ? font_size_names[g_settings.font_size] : "?");
   s_settings_appearance_items[2] = (SimpleMenuItem){
-    .title    = "Text Size",
+    .title    = lang_chrome_settings_str(CS_TEXT_SIZE_ROW),
     .subtitle = s_sub_font_size,
   };
 
 #ifdef PBL_ROUND
+  // CW/CCW intentionally left untranslated — see s_sub_bead_dir's comment.
   snprintf(s_sub_bead_dir, sizeof(s_sub_bead_dir), "%s",
            g_settings.bead_direction == BEAD_DIR_CW ? "CW" : "CCW");
   s_settings_appearance_items[3] = (SimpleMenuItem){
-    .title    = "Beads",
+    .title    = lang_chrome_settings_str(CS_BEADS_ROW),
     .subtitle = s_sub_bead_dir,
   };
 #endif
 
   // — Praying —
   s_settings_praying_items[0] = (SimpleMenuItem){
-    .title    = "Auto-advance",
-    .subtitle = (g_settings.auto_advance == AUTO_ADVANCE_OFF) ? "Off" :
-                (g_settings.auto_advance == AUTO_ADVANCE_NEXT) ? "Next" : "Next+Open",
+    .title    = lang_chrome_settings_str(CS_AUTO_ADVANCE_ROW),
+    .subtitle = (g_settings.auto_advance == AUTO_ADVANCE_OFF) ? lang_chrome_settings_str(CS_VALUE_OFF) :
+                (g_settings.auto_advance == AUTO_ADVANCE_NEXT) ? lang_chrome_settings_str(CS_AUTO_NEXT) :
+                lang_chrome_settings_str(CS_AUTO_NEXT_OPEN),
   };
 
   snprintf(s_sub_fatima, sizeof(s_sub_fatima), "%s",
-           g_settings.fatima_included ? "On" : "Off");
+           g_settings.fatima_included ? lang_chrome_settings_str(CS_VALUE_ON)
+                                       : lang_chrome_settings_str(CS_VALUE_OFF));
   s_settings_praying_items[1] = (SimpleMenuItem){
-    .title    = "Fatima Prayer",
+    .title    = lang_chrome_settings_str(CS_FATIMA_ROW),
     .subtitle = s_sub_fatima,
   };
 
   snprintf(s_sub_vibration, sizeof(s_sub_vibration), "%s",
-           g_settings.vibration_level == VIB_OFF ? "Off" :
-           g_settings.vibration_level == VIB_LOW ? "Low" : "High");
+           g_settings.vibration_level == VIB_OFF ? lang_chrome_settings_str(CS_VALUE_OFF) :
+           g_settings.vibration_level == VIB_LOW ? lang_chrome_settings_str(CS_VIB_LOW) :
+           lang_chrome_settings_str(CS_VIB_HIGH));
   s_settings_praying_items[2] = (SimpleMenuItem){
-    .title    = "Vibration",
+    .title    = lang_chrome_settings_str(CS_VIBRATION_ROW),
     .subtitle = s_sub_vibration,
   };
 
   snprintf(s_sub_rosary_mode, sizeof(s_sub_rosary_mode), "%s",
-           g_settings.rosary_mode == ROSARY_MODE_COMPLETE ? "Complete" : "Traditional");
+           g_settings.rosary_mode == ROSARY_MODE_COMPLETE ? lang_chrome_settings_str(CS_MODE_COMPLETE)
+                                                           : lang_chrome_settings_str(CS_MODE_TRADITIONAL));
   s_settings_praying_items[3] = (SimpleMenuItem){
-    .title    = "Rosary Mode",
+    .title    = lang_chrome_settings_str(CS_ROSARY_MODE_ROW),
     .subtitle = s_sub_rosary_mode,
   };
 
 #if FEATURE_DARK_PRAYING
   snprintf(s_sub_dark_praying, sizeof(s_sub_dark_praying), "%s",
-           g_settings.dark_praying ? "On" : "Off");
+           g_settings.dark_praying ? lang_chrome_settings_str(CS_VALUE_ON)
+                                    : lang_chrome_settings_str(CS_VALUE_OFF));
   s_settings_praying_items[4] = (SimpleMenuItem){
-    .title    = "Dark Praying",
+    .title    = lang_chrome_settings_str(CS_DARK_PRAYING_ROW),
     .subtitle = s_sub_dark_praying,
   };
 #endif
 
   // — About —
   s_settings_about_items[0] = (SimpleMenuItem){
-    .title    = "Version",
+    .title    = lang_chrome_settings_str(CS_VERSION_LABEL),
     .subtitle = APP_VERSION,
   };
 #if TESTING && !defined(PBL_PLATFORM_APLITE)
@@ -462,10 +507,23 @@ static void prv_build_settings_items(void) {
 
 // ── Settings category sub-window ──────────────────────────────────────────────
 
-/** Titles for each category, indexed by SETTINGS_CAT_*. */
-static const char *const s_settings_cat_titles[SETTINGS_CAT_COUNT] = {
-  "Appearance", "Praying", "About",
-};
+/**
+ * @brief Return the localised title for a settings category.
+ * @details A function rather than a static array — lang_chrome_settings_str()/
+ *          lang_chrome_praying() aren't constant expressions, so they can't populate a
+ *          static initializer.  "Praying" reuses CHROME_PRAYING (same field as the
+ *          Rosary sub-menu's shortcut row) rather than a dedicated Settings string.
+ * @param category SETTINGS_CAT_* id.
+ * @return Title string.
+ */
+static const char *prv_settings_cat_title(int category) {
+  switch (category) {
+    case SETTINGS_CAT_PRAYING: return lang_chrome_praying();
+    case SETTINGS_CAT_ABOUT:   return lang_chrome_settings_str(CS_ABOUT);
+    case SETTINGS_CAT_APPEARANCE:
+    default:                   return lang_chrome_settings_str(CS_APPEARANCE);
+  }
+}
 
 /**
  * @brief Return the item array and count for a category.
@@ -511,7 +569,7 @@ static void prv_setcat_recreate_layer(int selected) {
   uint32_t count = 0;
   SimpleMenuItem *items = prv_setcat_items(s_setcat_category, &count);
   s_setcat_section[0] = (SimpleMenuSection){
-    .title     = s_settings_cat_titles[s_setcat_category],
+    .title     = prv_settings_cat_title(s_setcat_category),
     .items     = items,
     .num_items = count,
   };
@@ -602,8 +660,12 @@ static void category_item_selected(int index, void *ctx) {
   }
 
   prv_save_settings_local();
+  app_send_settings_to_phone();
   prv_setcat_recreate_layer(index);
 }
+
+/** Category currently reflected by s_setcat_layer/s_setcat_section (-1 = none yet). */
+static int s_setcat_shown_category = -1;
 
 /**
  * @brief Window load handler: build and display the current category's menu.
@@ -613,18 +675,27 @@ static void category_item_selected(int index, void *ctx) {
 static void setcat_window_load(Window *window) {
   (void)window;
   prv_setcat_recreate_layer(0);
+  s_setcat_shown_category = s_setcat_category;
 }
 
 /**
- * @brief Window appear handler: refresh subtitles that may have changed elsewhere.
- * @details The Language subtitle changes when returning from the language submenu; the
- *          item arrays are rebuilt in place and the layer redrawn.
+ * @brief Window appear handler: switch category or refresh subtitles as needed.
+ * @details This window is shared by all three categories (only s_setcat_category says
+ *          which one is active), and is never destroyed between visits — so returning
+ *          from the top-level Settings menu after picking a *different* category needs
+ *          a full rebuild (the existing layer still shows the previous category's
+ *          rows), not just a redraw.  When the category hasn't changed (e.g. returning
+ *          from the language submenu), a light subtitle-only refresh is enough and
+ *          preserves the current selection.
  * @param window The category sub-window reappearing.
  * @return void
  */
 static void setcat_window_appear(Window *window) {
   (void)window;
-  if (s_setcat_layer) {
+  if (s_setcat_category != s_setcat_shown_category) {
+    prv_setcat_recreate_layer(0);
+    s_setcat_shown_category = s_setcat_category;
+  } else if (s_setcat_layer) {
     prv_build_settings_items();
     layer_mark_dirty(simple_menu_layer_get_layer(s_setcat_layer));
   }
@@ -668,6 +739,37 @@ static void settings_category_selected(int index, void *ctx) {
 }
 
 /**
+ * @brief (Re)write the top-level Settings menu's three category rows in place.
+ * @details Extracted from the load handler so an appear-time refresh (see
+ *          settings_window_appear()) can reassign fresh .title/.subtitle pointers
+ *          without recreating the layer — the same "stale const char* captured at build
+ *          time" hazard that affected the main menu applies here too, since this window
+ *          is only ever loaded once per app session (created lazily, never destroyed
+ *          until app exit) and may well be built before the chrome-strings blob for a
+ *          non-English language has arrived.
+ * @return void
+ */
+static void prv_build_settings_top_items(void) {
+  s_settings_top_items[SETTINGS_CAT_APPEARANCE] = (SimpleMenuItem){
+    .title    = lang_chrome_settings_str(CS_APPEARANCE),
+    .subtitle = lang_chrome_settings_str(CS_APPEARANCE_SUB),
+    .callback = settings_category_selected,
+  };
+  s_settings_top_items[SETTINGS_CAT_PRAYING] = (SimpleMenuItem){
+    .title    = lang_chrome_praying(),
+    .subtitle = lang_chrome_settings_str(CS_PRAYING_SUB),
+    .callback = settings_category_selected,
+  };
+  snprintf(s_sub_about_version, sizeof(s_sub_about_version), "%s %s",
+           lang_chrome_settings_str(CS_VERSION_LABEL), APP_VERSION);
+  s_settings_top_items[SETTINGS_CAT_ABOUT] = (SimpleMenuItem){
+    .title    = lang_chrome_settings_str(CS_ABOUT),
+    .subtitle = s_sub_about_version,
+    .callback = settings_category_selected,
+  };
+}
+
+/**
  * @brief Window load handler: build the top-level Settings menu (one row per category).
  * @param window The settings window being loaded.
  * @return void
@@ -676,29 +778,30 @@ static void settings_window_load(Window *window) {
   Layer *root = window_get_root_layer(window);
   GRect bounds = layer_get_bounds(root);
 
-  s_settings_top_items[SETTINGS_CAT_APPEARANCE] = (SimpleMenuItem){
-    .title    = "Appearance",
-    .subtitle = "Language, theme, size",
-    .callback = settings_category_selected,
-  };
-  s_settings_top_items[SETTINGS_CAT_PRAYING] = (SimpleMenuItem){
-    .title    = "Praying",
-    .subtitle = "Advance, vibration...",
-    .callback = settings_category_selected,
-  };
-  s_settings_top_items[SETTINGS_CAT_ABOUT] = (SimpleMenuItem){
-    .title    = "About",
-    .subtitle = "Version " APP_VERSION,
-    .callback = settings_category_selected,
-  };
+  prv_build_settings_top_items();
   s_settings_top_section[0] = (SimpleMenuSection){
-    .title     = "Settings",
+    .title     = lang_chrome_settings(),
     .items     = s_settings_top_items,
     .num_items = SETTINGS_CAT_COUNT,
   };
   s_settings_layer = simple_menu_layer_create(bounds, window,
     s_settings_top_section, 1, NULL);
   layer_add_child(root, simple_menu_layer_get_layer(s_settings_layer));
+}
+
+/**
+ * @brief Window appear handler: refresh the three category rows in place.
+ * @details Rewrites .title/.subtitle via prv_build_settings_top_items() and marks the
+ *          layer dirty — no need to recreate the layer itself, only the strings the
+ *          existing rows point to.  See prv_build_settings_top_items()'s doc comment.
+ * @param window The settings window reappearing.
+ * @return void
+ */
+static void settings_window_appear(Window *window) {
+  (void)window;
+  if (!s_settings_layer) return;
+  prv_build_settings_top_items();
+  layer_mark_dirty(simple_menu_layer_get_layer(s_settings_layer));
 }
 
 /**
@@ -741,6 +844,7 @@ static void open_settings(int index, void *ctx) {
     s_settings_window = window_create();
     window_set_window_handlers(s_settings_window, (WindowHandlers){
       .load   = settings_window_load,
+      .appear = settings_window_appear,
       .unload = settings_window_unload,
     });
   }
@@ -819,8 +923,10 @@ static void rosary_sub_item_selected(int index, void *ctx) {
  * @brief Build the rosary sub-menu items (Resume if available, then mystery choices).
  * @details Prepends a "Resume" item with a progress subtitle when a saved state exists,
  *          then appends "Today's Mystery", "Joyful", "Sorrowful", "Glorious", "Luminous",
- *          and finally a "Rosary Mode" quick-access toggle so the mode can be switched
- *          without a trip to the Settings menu.  Writes the item count to s_rosary_sub_count.
+ *          and finally a "Praying" quick-access row (current Rosary Mode as its subtitle)
+ *          that opens the full Praying settings category, so the mode — and every other
+ *          Praying setting — can be reached without a trip through the main Settings menu.
+ *          Writes the item count to s_rosary_sub_count.
  * @return void
  */
 static void prv_build_rosary_sub_items(void) {
@@ -832,19 +938,18 @@ static void prv_build_rosary_sub_items(void) {
     int seq        = persist_read_int(PERSIST_KEY_SEQ_INDEX);
     RosaryStep step;
     rosary_get_step((uint16_t)seq, &step);
-    const char * const *mystery_short = g_mystery_short_names;
     if (step.chapter_index == 0) {
       snprintf(s_resume_subtitle, sizeof(s_resume_subtitle), "Introduction");
     } else if (step.chapter_index == ROSARY_NUM_CHAPTERS - 1) {
       snprintf(s_resume_subtitle, sizeof(s_resume_subtitle), "Conclusion");
     } else {
       snprintf(s_resume_subtitle, sizeof(s_resume_subtitle), "%s %d.%d",
-               (m < MYSTERY_COUNT) ? mystery_short[m] : "?",
+               (m < MYSTERY_COUNT) ? lang_mystery_family_short(m) : "?",
                (int)step.chapter_index,
                (int)step.local_step + 1);
     }
     s_rosary_sub_items[i++] = (SimpleMenuItem){
-      .title    = "Resume",
+      .title    = lang_ui_resume(),
       .subtitle = s_resume_subtitle,
       .callback = resume_selected,
     };
@@ -852,102 +957,117 @@ static void prv_build_rosary_sub_items(void) {
 
   snprintf(s_smart_subtitle, sizeof(s_smart_subtitle), "%s", get_day_mystery_label());
   s_rosary_sub_items[i++] = (SimpleMenuItem){
-    .title    = "Today's Mystery",
+    .title    = lang_ui_today_mystery(),
     .subtitle = s_smart_subtitle,
     .callback = rosary_sub_item_selected,
   };
+  // Day-pair subtitles built from lang_ui_day() rather than literals, so they localize
+  // too. Luminous only has one day (Thursday) — previously shown as the full word
+  // "Thursday" while the others used abbreviations; now abbreviated like the rest
+  // ("Thu") for consistency, since lang_ui_day() only has short forms.
+  snprintf(s_sub_days_joyful, sizeof(s_sub_days_joyful), "%s / %s",
+           lang_ui_day(1), lang_ui_day(6));
   s_rosary_sub_items[i++] = (SimpleMenuItem){
-    .title    = "Joyful",
-    .subtitle = "Mon / Sat",
+    .title    = lang_mystery_family_short(MYSTERY_JOYFUL),
+    .subtitle = s_sub_days_joyful,
     .callback = rosary_sub_item_selected,
   };
+  snprintf(s_sub_days_sorrowful, sizeof(s_sub_days_sorrowful), "%s / %s",
+           lang_ui_day(2), lang_ui_day(5));
   s_rosary_sub_items[i++] = (SimpleMenuItem){
-    .title    = "Sorrowful",
-    .subtitle = "Tue / Fri",
+    .title    = lang_mystery_family_short(MYSTERY_SORROWFUL),
+    .subtitle = s_sub_days_sorrowful,
     .callback = rosary_sub_item_selected,
   };
+  snprintf(s_sub_days_glorious, sizeof(s_sub_days_glorious), "%s / %s",
+           lang_ui_day(3), lang_ui_day(0));
   s_rosary_sub_items[i++] = (SimpleMenuItem){
-    .title    = "Glorious",
-    .subtitle = "Wed / Sun",
+    .title    = lang_mystery_family_short(MYSTERY_GLORIOUS),
+    .subtitle = s_sub_days_glorious,
     .callback = rosary_sub_item_selected,
   };
+  snprintf(s_sub_days_luminous, sizeof(s_sub_days_luminous), "%s", lang_ui_day(4));
   s_rosary_sub_items[i++] = (SimpleMenuItem){
-    .title    = "Luminous",
-    .subtitle = "Thursday",
+    .title    = lang_mystery_family_short(MYSTERY_LUMINOUS),
+    .subtitle = s_sub_days_luminous,
     .callback = rosary_sub_item_selected,
   };
 
   snprintf(s_rosary_sub_mode_subtitle, sizeof(s_rosary_sub_mode_subtitle), "%s",
-           g_settings.rosary_mode == ROSARY_MODE_COMPLETE ? "Complete" : "Traditional");
+           g_settings.rosary_mode == ROSARY_MODE_COMPLETE ? lang_chrome_settings_str(CS_MODE_COMPLETE)
+                                                           : lang_chrome_settings_str(CS_MODE_TRADITIONAL));
   s_rosary_sub_items[i++] = (SimpleMenuItem){
-    .title    = "Rosary Mode",
+    .title    = lang_chrome_praying(),
     .subtitle = s_rosary_sub_mode_subtitle,
-    .callback = rosary_mode_quick_toggle,
+    .callback = rosary_praying_settings_selected,
   };
 
   s_rosary_sub_count = i;
 }
 
 /**
- * @brief SimpleMenuLayer callback: quick-toggle Rosary Mode from the end of the Rosary
- *        sub-menu, mirroring the Settings screen's "Rosary Mode" row.
- * @details Toggles g_settings.rosary_mode, clears any in-progress rosary state (same as
- *          the Settings screen toggle, since a mode change invalidates the saved seq_index),
- *          persists settings, then rebuilds the sub-menu in place.  Re-selects the Rosary
- *          Mode row at its (possibly shifted) new position, since toggling the mode can
- *          make the "Resume" row appear/disappear.
- * @param index Index of the tapped item (unused; recomputed after rebuild).
+ * @brief SimpleMenuLayer callback: open the Praying settings category from the Rosary
+ *        sub-menu's quick-access row.
+ * @details Thin wrapper around settings_category_selected() — the row index within the
+ *          Rosary sub-menu isn't the category id, so it can't be wired up directly.
+ * @param index Index of the tapped item (unused).
  * @param ctx   Unused context pointer.
  * @return void
  */
-static void rosary_mode_quick_toggle(int index, void *ctx) {
-  g_settings.rosary_mode = (g_settings.rosary_mode == ROSARY_MODE_TRADITIONAL)
-                             ? ROSARY_MODE_COMPLETE : ROSARY_MODE_TRADITIONAL;
-  clear_rosary_state();
-  g_state.seq_index = 0;
-  prv_save_settings_local();
-
-  if (s_rosary_menu_layer) {
-    Layer *root = window_get_root_layer(s_rosary_window);
-    GRect bounds = layer_get_bounds(root);
-    layer_remove_from_parent(simple_menu_layer_get_layer(s_rosary_menu_layer));
-    simple_menu_layer_destroy(s_rosary_menu_layer);
-
-    prv_build_rosary_sub_items();
-    s_rosary_sub_section[0] = (SimpleMenuSection){
-      .title     = "Rosary",
-      .items     = s_rosary_sub_items,
-      .num_items = s_rosary_sub_count,
-    };
-    s_rosary_menu_layer = simple_menu_layer_create(bounds, s_rosary_window,
-      s_rosary_sub_section, 1, NULL);
-    // Rosary Mode is always the last item — recompute its index rather than reuse the
-    // stale one, since toggling the mode can add/remove the "Resume" row above it.
-    simple_menu_layer_set_selected_index(s_rosary_menu_layer, s_rosary_sub_count - 1, false);
-    layer_add_child(root, simple_menu_layer_get_layer(s_rosary_menu_layer));
-  }
+static void rosary_praying_settings_selected(int index, void *ctx) {
+  (void)index;
+  settings_category_selected(SETTINGS_CAT_PRAYING, ctx);
 }
 
 /**
- * @brief Window load handler: build and display the rosary sub-menu.
- * @details Calls prv_build_rosary_sub_items() and creates the SimpleMenuLayer with a
- *          single "Rosary" section containing the built items.
- * @param window The rosary sub-menu window being loaded.
+ * @brief (Re)build the rosary sub-menu items and SimpleMenuLayer.
+ * @details Calls prv_build_rosary_sub_items(), destroys any existing layer, creates the
+ *          new one, and restores the given selection index.  Used both at load time and
+ *          on every reappear, since returning from the Praying settings shortcut (which
+ *          can change Rosary Mode, clearing saved state and thus the Resume row) must
+ *          reflect current truth rather than the stale rows built at load time.
+ * @param selected Row index to restore (clamped to the rebuilt row count).
  * @return void
  */
-static void rosary_window_load(Window *window) {
-  Layer *root = window_get_root_layer(window);
+static void prv_rosary_sub_recreate_layer(int selected) {
+  Layer *root = window_get_root_layer(s_rosary_window);
   GRect bounds = layer_get_bounds(root);
+
+  if (s_rosary_menu_layer) {
+    layer_remove_from_parent(simple_menu_layer_get_layer(s_rosary_menu_layer));
+    simple_menu_layer_destroy(s_rosary_menu_layer);
+    s_rosary_menu_layer = NULL;
+  }
 
   prv_build_rosary_sub_items();
   s_rosary_sub_section[0] = (SimpleMenuSection){
-    .title     = "Rosary",
+    .title     = lang_ui_rosary(),
     .items     = s_rosary_sub_items,
     .num_items = s_rosary_sub_count,
   };
-  s_rosary_menu_layer = simple_menu_layer_create(bounds, window,
+  s_rosary_menu_layer = simple_menu_layer_create(bounds, s_rosary_window,
     s_rosary_sub_section, 1, NULL);
+  if (selected > 0 && selected < s_rosary_sub_count) {
+    simple_menu_layer_set_selected_index(s_rosary_menu_layer, selected, false);
+  }
   layer_add_child(root, simple_menu_layer_get_layer(s_rosary_menu_layer));
+}
+
+/**
+ * @brief Window appear handler: (re)build the sub-menu so it reflects current state.
+ * @details Fires on every push, including the first (there is no separate .load handler
+ *          — appear alone is sufficient) and on every return from a sub-window (Praying
+ *          settings can change Rosary Mode, clearing saved state and thus the Resume
+ *          row). Preserves the previously selected row where possible.
+ * @param window The rosary sub-menu window (re)appearing.
+ * @return void
+ */
+static void rosary_window_appear(Window *window) {
+  (void)window;
+  int selected = s_rosary_menu_layer
+    ? (int)simple_menu_layer_get_selected_index(s_rosary_menu_layer)
+    : 0;
+  prv_rosary_sub_recreate_layer(selected);
 }
 
 /**
@@ -964,18 +1084,32 @@ static void rosary_window_unload(Window *window) {
 
 /**
  * @brief SimpleMenuLayer callback: push the rosary sub-menu window.
- * @details Saves the current main menu position, creates the rosary sub-menu window
- *          lazily on first call, then pushes it onto the window stack.
+ * @details Saves the current main menu position, then — the very first time ever
+ *          (persist_exists(PERSIST_KEY_SEEN_MODE_EXPLAINER) false, non-aplite only,
+ *          since aplite has no Reader window) — shows the Traditional/Complete
+ *          explainer instead of the sub-menu itself, marking the flag immediately so it
+ *          never shows again. Dismissing it (Back/Select, standard Reader behavior)
+ *          just pops back to the main menu; the user taps Rosary again to actually
+ *          enter, a one-time trade-off for keeping the Reader fully self-contained.
+ *          Otherwise creates the rosary sub-menu window lazily and pushes it.
  * @param index Unused item index.
  * @param ctx   Unused context pointer.
  * @return void
  */
 static void open_rosary_menu(int index, void *ctx) {
   prv_save_menu_position();
+#if !defined(PBL_PLATFORM_APLITE)
+  if (!persist_exists(PERSIST_KEY_SEEN_MODE_EXPLAINER)) {
+    persist_write_bool(PERSIST_KEY_SEEN_MODE_EXPLAINER, true);
+    reader_window_prepare_explainer();
+    window_stack_push(reader_window_get(), true);
+    return;
+  }
+#endif
   if (!s_rosary_window) {
     s_rosary_window = window_create();
     window_set_window_handlers(s_rosary_window, (WindowHandlers){
-      .load   = rosary_window_load,
+      .appear = rosary_window_appear,
       .unload = rosary_window_unload,
     });
   }
@@ -1008,11 +1142,6 @@ void menu_window_readings_received(const char *title, const char *text) {
 #if !defined(PBL_PLATFORM_APLITE)
 
 static void prv_readings_rebuild_menu(void);
-
-/** Human labels for each protocol section id, in protocol order. */
-static const char *const s_reading_section_labels[READINGS_SECTION_COUNT] = {
-  "1st Reading", "Psalm", "2nd Reading", "Gospel Accl.", "Gospel",
-};
 
 /**
  * @brief Format a timestamp as the YYYYMMDD string the phone expects.
@@ -1047,8 +1176,9 @@ static void prv_readings_index_timeout(void *context) {
 /**
  * @brief Send the index request (day title + availability) for the selected date.
  * @details Sets the loading header, marks availability unknown, sends
- *          ReadingsRequest without a ReadingsSection key, and starts the one-shot
- *          timeout.
+ *          ReadingsRequest (+ PrayerLang, so pkjs knows whether to source the day from
+ *          Universalis or Evangelizo — see the phone-side READINGS_SOURCES comment)
+ *          without a ReadingsSection key, and starts the one-shot timeout.
  * @return void
  */
 static void prv_readings_send_index_request(void) {
@@ -1061,6 +1191,7 @@ static void prv_readings_send_index_request(void) {
   DictionaryIterator *iter;
   if (app_message_outbox_begin(&iter) == APP_MSG_OK) {
     dict_write_cstring(iter, MESSAGE_KEY_ReadingsRequest, date_str);
+    dict_write_cstring(iter, MESSAGE_KEY_PrayerLang, lang_current_code());
     app_message_outbox_send();
   }
 
@@ -1093,8 +1224,8 @@ void menu_window_readings_index_received(const char *day_title, int32_t avail) {
 /**
  * @brief Request one reading section and open the Reader to show it.
  * @details Puts the "Loading..." placeholder in the readings cache, sends
- *          ReadingsRequest + ReadingsSection, and pushes the reader in readings mode
- *          (its own timeout/error UI covers the wait).
+ *          ReadingsRequest + ReadingsSection + PrayerLang, and pushes the reader in
+ *          readings mode (its own timeout/error UI covers the wait).
  * @param section Protocol section id (0..READINGS_SECTION_COUNT-1).
  * @return void
  */
@@ -1108,6 +1239,7 @@ static void prv_request_reading_section(int section) {
   if (app_message_outbox_begin(&iter) == APP_MSG_OK) {
     dict_write_cstring(iter, MESSAGE_KEY_ReadingsRequest, date_str);
     dict_write_int32(iter, MESSAGE_KEY_ReadingsSection, section);
+    dict_write_cstring(iter, MESSAGE_KEY_PrayerLang, lang_current_code());
     app_message_outbox_send();
   }
 
@@ -1130,7 +1262,7 @@ static void date_item_selected(int index, void *ctx) {
   if (index < 0 || index >= READINGS_DATE_ITEMS) return;
   s_readings_date_ts = s_date_times[index];
   snprintf(s_readings_date_sub, sizeof(s_readings_date_sub), "%s",
-           (index == 0) ? "Today" : s_date_labels[index]);
+           (index == 0) ? lang_chrome_today() : s_date_labels[index]);
   s_readings_avail = -1;
   window_stack_pop(true);
 }
@@ -1151,24 +1283,22 @@ static void datepick_window_load(Window *window) {
   tm_now->tm_hour = 0; tm_now->tm_min = 0; tm_now->tm_sec = 0;
   time_t today = mktime(tm_now);
 
-  const char *day_abbr[] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
-
   for (int i = 0; i < READINGS_DATE_ITEMS; i++) {
     time_t day_ts = today + (time_t)(i * 24 * 3600);
     s_date_times[i] = day_ts;
     struct tm *t = localtime(&day_ts);
     snprintf(s_date_labels[i], sizeof(s_date_labels[i]), "%s %d/%d/%02d",
-             day_abbr[t->tm_wday],
+             lang_ui_day(t->tm_wday),
              t->tm_mon + 1, t->tm_mday, (1900 + t->tm_year) % 100);
     s_date_items[i] = (SimpleMenuItem){
       .title    = s_date_labels[i],
-      .subtitle = (i == 0) ? "Today" : NULL,
+      .subtitle = (i == 0) ? lang_chrome_today() : NULL,
       .callback = date_item_selected,
     };
   }
 
   s_date_section[0] = (SimpleMenuSection){
-    .title     = "Choose Day",
+    .title     = lang_chrome_choose_day(),
     .items     = s_date_items,
     .num_items = READINGS_DATE_ITEMS,
   };
@@ -1274,10 +1404,10 @@ static void readings_menu_draw_row(GContext *ctx, const Layer *cell_layer,
   (void)data;
   int row = cell_index->row;
   if (row == s_reading_row_count - 1) {
-    menu_cell_basic_draw(ctx, cell_layer, "Choose Day", s_readings_date_sub, NULL);
+    menu_cell_basic_draw(ctx, cell_layer, lang_chrome_choose_day(), s_readings_date_sub, NULL);
   } else if (row >= 0 && row < s_reading_row_count) {
     menu_cell_basic_draw(ctx, cell_layer,
-                         s_reading_section_labels[s_reading_row_section[row]], NULL, NULL);
+                         lang_chrome_reading_label(s_reading_row_section[row]), NULL, NULL);
   }
 }
 
@@ -1386,7 +1516,7 @@ static void open_daily_readings(int index, void *ctx) {
   struct tm *tm_now = localtime(&now);
   tm_now->tm_hour = 0; tm_now->tm_min = 0; tm_now->tm_sec = 0;
   s_readings_date_ts = mktime(tm_now);
-  snprintf(s_readings_date_sub, sizeof(s_readings_date_sub), "Today");
+  snprintf(s_readings_date_sub, sizeof(s_readings_date_sub), "%s", lang_chrome_today());
   s_readings_avail = -1;
 
   if (!s_readings_window) {
@@ -1529,14 +1659,13 @@ static void prv_rebuild_menu(Window *window) {
     int seq        = persist_read_int(PERSIST_KEY_SEQ_INDEX);
     RosaryStep step;
     rosary_get_step((uint16_t)seq, &step);
-    const char * const *mystery_short = g_mystery_short_names;
     if (step.chapter_index == 0) {
       snprintf(s_rosary_main_subtitle, sizeof(s_rosary_main_subtitle), "Resume: Introduction");
     } else if (step.chapter_index == ROSARY_NUM_CHAPTERS - 1) {
       snprintf(s_rosary_main_subtitle, sizeof(s_rosary_main_subtitle), "Resume: Conclusion");
     } else {
       snprintf(s_rosary_main_subtitle, sizeof(s_rosary_main_subtitle), "Resume: %s %d.%d",
-               (m < MYSTERY_COUNT) ? mystery_short[m] : "?",
+               (m < MYSTERY_COUNT) ? lang_mystery_family_short(m) : "?",
                (int)step.chapter_index,
                (int)step.local_step + 1);
     }
@@ -1545,7 +1674,7 @@ static void prv_rebuild_menu(Window *window) {
              get_day_mystery_label());
   }
   s_rosary_main_items[0] = (SimpleMenuItem){
-    .title    = "Rosary",
+    .title    = lang_ui_rosary(),
     .subtitle = s_rosary_main_subtitle,
     .callback = open_rosary_menu,
   };
@@ -1560,8 +1689,8 @@ static void prv_rebuild_menu(Window *window) {
 #if !defined(PBL_PLATFORM_APLITE)
   // Section 1: Daily Readings (not on aplite — no Reader window to display content)
   s_readings_main_items[0] = (SimpleMenuItem){
-    .title    = "Daily Readings",
-    .subtitle = "Universalis",
+    .title    = lang_chrome_daily_readings(),
+    .subtitle = "",
     .callback = open_daily_readings,
   };
   s_sections[next_section++] = (SimpleMenuSection){
@@ -1572,8 +1701,8 @@ static void prv_rebuild_menu(Window *window) {
 
   /* Section 2: Prayer Drawer (all platforms except aplite, including diorite) */
   s_ref_items[0] = (SimpleMenuItem){
-    .title    = "Prayer Drawer",
-    .subtitle = "All Rosary prayers",
+    .title    = lang_ui_prayer_drawer(),
+    .subtitle = lang_ui_all_rosary_prayers(),
     .callback = open_prayer_drawer,
   };
   s_sections[next_section++] = (SimpleMenuSection){
@@ -1585,8 +1714,8 @@ static void prv_rebuild_menu(Window *window) {
 
   // Last section: Settings
   s_settings_menu_items[0] = (SimpleMenuItem){
-    .title    = "Settings",
-    .subtitle = "Language, theme...",
+    .title    = lang_chrome_settings(),
+    .subtitle = lang_chrome_settings_str(CS_APPEARANCE_SUB),
     .callback = open_settings,
   };
   s_sections[next_section] = (SimpleMenuSection){
@@ -1624,39 +1753,14 @@ static void window_load(Window *window) {
  * @return void
  */
 static void window_appear(Window *window) {
-  /* Only rebuild on appear if tracker or reader may have changed rosary state.
-     window_load handles first build; here we only update the subtitle which
-     reflects the resume state and today's mystery. */
-  Layer *root = window_get_root_layer(window);
-  GRect bounds = layer_get_bounds(root);
-
-  bool can_resume = persist_exists(PERSIST_KEY_HAS_STATE);
-  if (can_resume) {
-    MysteryType m  = (MysteryType)persist_read_int(PERSIST_KEY_MYSTERY);
-    int seq        = persist_read_int(PERSIST_KEY_SEQ_INDEX);
-    RosaryStep step;
-    rosary_get_step((uint16_t)seq, &step);
-    if (step.chapter_index == 0) {
-      snprintf(s_rosary_main_subtitle, sizeof(s_rosary_main_subtitle), "Resume: Introduction");
-    } else if (step.chapter_index == ROSARY_NUM_CHAPTERS - 1) {
-      snprintf(s_rosary_main_subtitle, sizeof(s_rosary_main_subtitle), "Resume: Conclusion");
-    } else {
-      snprintf(s_rosary_main_subtitle, sizeof(s_rosary_main_subtitle), "Resume: %s %d.%d",
-               (m < MYSTERY_COUNT) ? g_mystery_short_names[m] : "?",
-               (int)step.chapter_index,
-               (int)step.local_step + 1);
-    }
-  } else {
-    snprintf(s_rosary_main_subtitle, sizeof(s_rosary_main_subtitle), "%s",
-             get_day_mystery_label());
-  }
-
-  if (s_menu_layer) {
-    layer_mark_dirty(simple_menu_layer_get_layer(s_menu_layer));
-    return;
-  }
+  /* Always a full rebuild, never just layer_mark_dirty(): SimpleMenuItem holds
+     .title/.subtitle as `const char *`, so the strings shown are whatever
+     lang_ui()/lang_chrome_*() returned when the rows were last built. Marking dirty
+     re-renders those same stale pointers — which kept the menu in English forever once
+     it had been built before the chrome-strings blob arrived. prv_rebuild_menu() also
+     recomputes the Rosary row's resume/today subtitle, so this covers the returning-
+     from-tracker case that used to be handled by hand here. */
   prv_rebuild_menu(window);
-  (void)bounds;
 }
 
 /**
@@ -1741,4 +1845,31 @@ void menu_window_destroy(void) {
  */
 Window *menu_window_get(void) {
   return s_window;
+}
+
+/**
+ * @brief Rebuild every currently-loaded menu window's rows in place.
+ * @details See menu_window_refresh()'s doc comment in window_menu.h for why a rebuild
+ *          (rather than layer_mark_dirty()) is what's needed.  Covers the main menu, and
+ *          — since a ChromeResponse can land while the user is already sitting on
+ *          Settings (most likely right after picking a language that's never been used
+ *          before, so nothing was available to restore from persist) — the top-level
+ *          Settings window and its category sub-window too; those windows only rebuild
+ *          on their own .appear otherwise, which doesn't fire for a window that's
+ *          already topmost when the response arrives.  Each check no-ops when that
+ *          particular window isn't currently loaded.
+ * @return void
+ */
+void menu_window_refresh(void) {
+  if (s_window && window_is_loaded(s_window)) {
+    prv_rebuild_menu(s_window);
+  }
+  if (s_settings_layer) {
+    prv_build_settings_top_items();
+    layer_mark_dirty(simple_menu_layer_get_layer(s_settings_layer));
+  }
+  if (s_setcat_layer) {
+    prv_build_settings_items();
+    layer_mark_dirty(simple_menu_layer_get_layer(s_setcat_layer));
+  }
 }

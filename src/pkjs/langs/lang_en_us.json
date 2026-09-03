@@ -5,117 +5,165 @@
     "version": 1
   },
   "ui": {
-    "introduction":       "Introduction",
-    "conclusion":         "Conclusion",
-    "pause_reflection":   "Pause for reflection",
-    "resume":             "Resume",
-    "today_mystery":      "Today's Mystery",
-    "rosary":             "Rosary",
-    "prayer_drawer":      "Prayer Drawer",
+    "introduction": "Introduction",
+    "conclusion": "Conclusion",
+    "pause_reflection": "Pause for reflection",
+    "resume": "Resume",
+    "today_mystery": "Today's Mystery",
+    "rosary": "Rosary",
+    "prayer_drawer": "Prayer Drawer",
     "all_rosary_prayers": "All Rosary prayers",
-    "days": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    "days": [
+      "Sun",
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat"
+    ],
+    "daily_readings": "Daily Readings",
+    "settings": "Settings",
+    "jump_to": "Jump to",
+    "rosary_complete": "Rosary complete\n\nGlory be to God",
+    "praying": "Praying",
+    "choose_day": "Choose Day",
+    "today": "Today",
+    "reading_1": "1st Reading",
+    "reading_psalm": "Psalm",
+    "reading_2": "2nd Reading",
+    "reading_ga": "Gospel Accl.",
+    "reading_gospel": "Gospel",
+    "settings_appearance": "Appearance",
+    "settings_about": "About",
+    "settings_appearance_sub": "Language, theme, size",
+    "settings_praying_sub": "Advance, vibration...",
+    "settings_version": "Version",
+    "settings_language": "Language",
+    "settings_theme": "Theme",
+    "settings_text_size": "Text Size",
+    "settings_beads": "Beads",
+    "theme_dark": "Dark",
+    "theme_light": "Light",
+    "theme_color": "Color",
+    "font_small": "Small",
+    "font_medium": "Medium",
+    "font_large": "Large",
+    "settings_auto_advance": "Auto-advance",
+    "value_off": "Off",
+    "value_on": "On",
+    "auto_next": "Next",
+    "auto_next_open": "Next+Open",
+    "settings_fatima": "Fatima Prayer",
+    "settings_vibration": "Vibration",
+    "vib_low": "Low",
+    "vib_high": "High",
+    "settings_rosary_mode": "Rosary Mode",
+    "mode_traditional": "Traditional",
+    "mode_complete": "Complete",
+    "settings_dark_praying": "Dark Praying"
   },
   "mysteries": {
     "joyful": {
-      "name":  "Joyful Mysteries",
+      "name": "Joyful Mysteries",
       "short": "Joyful",
       "mysteries": [
         {
-          "name":  "The Annunciation",
+          "name": "The Annunciation",
           "intro": "In the sixth month the angel Gabriel was sent from God to a city of Galilee named Nazareth, to a virgin betrothed to a man whose name was Joseph, of the house of David; and the virgin's name was Mary. And he came to her and said, \"Hail, full of grace, the Lord is with you!\"\n— Lk 1:26-28"
         },
         {
-          "name":  "The Visitation",
+          "name": "The Visitation",
           "intro": "When Elizabeth heard the greeting of Mary, the babe leaped in her womb; and Elizabeth was filled with the Holy Spirit and she exclaimed, \"Blessed are you among women, and blessed is the fruit of your womb!\"\n— Lk 1:41-42"
         },
         {
-          "name":  "The Nativity",
+          "name": "The Nativity",
           "intro": "While they were there, the time came for her to be delivered. And she gave birth to her first-born son and wrapped him in swaddling cloths, and laid him in a manger, because there was no place for them in the inn.\n— Lk 2:6-7"
         },
         {
-          "name":  "The Presentation in the Temple",
+          "name": "The Presentation in the Temple",
           "intro": "When the time came for their purification according to the law of Moses, they brought him up to Jerusalem to present him to the Lord. And Simeon took him up in his arms and blessed God and said, \"Lord, now let your servant depart in peace, according to your word; for my eyes have seen your salvation.\"\n— Lk 2:22,28-30"
         },
         {
-          "name":  "The Finding of Jesus in the Temple",
+          "name": "The Finding of Jesus in the Temple",
           "intro": "After three days they found him in the temple, sitting among the teachers, listening to them and asking them questions; and all who heard him were amazed at his understanding and his answers.\n— Lk 2:46-47"
         }
       ]
     },
     "sorrowful": {
-      "name":  "Sorrowful Mysteries",
+      "name": "Sorrowful Mysteries",
       "short": "Sorrowful",
       "mysteries": [
         {
-          "name":  "The Agony in the Garden",
+          "name": "The Agony in the Garden",
           "intro": "Father, if you are willing, remove this cup from me; nevertheless not my will, but yours, be done. And there appeared to him an angel from heaven, strengthening him. And being in an agony he prayed more earnestly; and his sweat became like great drops of blood falling down upon the ground.\n— Lk 22:42-44"
         },
         {
-          "name":  "The Scourging at the Pillar",
+          "name": "The Scourging at the Pillar",
           "intro": "Then Pilate took Jesus and scourged him.\n— Jn 19:1\n\nHe was wounded for our transgressions, he was bruised for our iniquities; upon him was the chastisement that made us whole, and with his stripes we are healed.\n— Is 53:5"
         },
         {
-          "name":  "The Crowning with Thorns",
+          "name": "The Crowning with Thorns",
           "intro": "And they stripped him and put a scarlet robe upon him, and plaiting a crown of thorns they put it on his head, and put a reed in his right hand. And kneeling before him they mocked him, saying, \"Hail, King of the Jews!\"\n— Mt 27:28-29"
         },
         {
-          "name":  "The Carrying of the Cross",
+          "name": "The Carrying of the Cross",
           "intro": "And he went out, bearing his own cross, to the place called the place of a skull, which is called in Hebrew Golgotha.\n— Jn 19:17\n\nIf any man would come after me, let him deny himself and take up his cross daily and follow me.\n— Lk 9:23"
         },
         {
-          "name":  "The Crucifixion",
+          "name": "The Crucifixion",
           "intro": "After this, Jesus, knowing that all was now finished, said (to fulfill the Scripture), \"I thirst.\" A jar full of sour wine stood there; so they put a sponge full of the sour wine on hyssop and held it to his mouth. When Jesus had received the wine, he said, \"It is finished\"; and he bowed his head and gave up his spirit.\n— Jn 19:28-30"
         }
       ]
     },
     "glorious": {
-      "name":  "Glorious Mysteries",
+      "name": "Glorious Mysteries",
       "short": "Glorious",
       "mysteries": [
         {
-          "name":  "The Resurrection",
+          "name": "The Resurrection",
           "intro": "And entering the tomb, they saw a young man sitting on the right side, dressed in a white robe; and they were amazed. And he said to them, \"Do not be amazed; you seek Jesus of Nazareth, who was crucified. He has risen, he is not here; see the place where they laid him.\"\n— Mk 16:5-6"
         },
         {
-          "name":  "The Ascension",
+          "name": "The Ascension",
           "intro": "And when he had said this, as they were looking on, he was lifted up, and a cloud took him out of their sight. And while they were gazing into heaven as he went, behold, two men stood by them in white robes, and said, \"Men of Galilee, why do you stand looking into heaven? This Jesus, who was taken up from you into heaven, will come in the same way as you saw him go into heaven.\"\n— Acts 1:9-11"
         },
         {
-          "name":  "The Descent of the Holy Spirit",
+          "name": "The Descent of the Holy Spirit",
           "intro": "When the day of Pentecost had come, they were all together in one place. And suddenly a sound came from heaven like the rush of a mighty wind, and it filled all the house where they were sitting. And there appeared to them tongues as of fire, distributed and resting on each one of them. And they were all filled with the Holy Spirit.\n— Acts 2:1-4"
         },
         {
-          "name":  "The Assumption of Mary",
+          "name": "The Assumption of Mary",
           "intro": "And a great portent appeared in heaven, a woman clothed with the sun, with the moon under her feet, and on her head a crown of twelve stars.\n— Rev 12:1\n\nFor he has regarded the low estate of his handmaiden. For behold, henceforth all generations will call me blessed.\n— Lk 1:48"
         },
         {
-          "name":  "The Coronation of Mary",
+          "name": "The Coronation of Mary",
           "intro": "And a great portent appeared in heaven, a woman clothed with the sun, with the moon under her feet, and on her head a crown of twelve stars.\n— Rev 12:1\n\nFor you are the glory of Jerusalem, the great boast of Israel, the great pride of our nation!\n— Jdt 15:9"
         }
       ]
     },
     "luminous": {
-      "name":  "Luminous Mysteries",
+      "name": "Luminous Mysteries",
       "short": "Luminous",
       "mysteries": [
         {
-          "name":  "The Baptism of Jesus",
+          "name": "The Baptism of Jesus",
           "intro": "And when Jesus was baptized, he went up immediately from the water, and behold, the heavens were opened and he saw the Spirit of God descending like a dove, and alighting on him; and lo, a voice from heaven, saying, \"This is my beloved Son, with whom I am well pleased.\"\n— Mt 3:16-17"
         },
         {
-          "name":  "The Wedding at Cana",
+          "name": "The Wedding at Cana",
           "intro": "When the wine failed, the mother of Jesus said to him, \"They have no wine.\" And Jesus said to her, \"O woman, what have you to do with me? My hour has not yet come.\" His mother said to the servants, \"Do whatever he tells you.\"\n— Jn 2:3-5"
         },
         {
-          "name":  "The Proclamation of the Kingdom",
+          "name": "The Proclamation of the Kingdom",
           "intro": "The time is fulfilled, and the kingdom of God is at hand; repent, and believe in the gospel.\n— Mk 1:15\n\nBlessed are the poor in spirit, for theirs is the kingdom of heaven.\n— Mt 5:3"
         },
         {
-          "name":  "The Transfiguration",
+          "name": "The Transfiguration",
           "intro": "And after six days Jesus took with him Peter and James and John his brother, and led them up a high mountain apart. And he was transfigured before them, and his face shone like the sun, and his garments became white as light. A bright cloud overshadowed them, and a voice from the cloud said, \"This is my beloved Son, with whom I am well pleased; listen to him.\"\n— Mt 17:1-2,5"
         },
         {
-          "name":  "The Institution of the Eucharist",
+          "name": "The Institution of the Eucharist",
           "intro": "And he took bread, and when he had given thanks he broke it and gave it to them, saying, \"This is my body which is given for you. Do this in remembrance of me.\" And likewise the cup after supper, saying, \"This cup which is poured out for you is the new covenant in my blood.\"\n— Lk 22:19-20"
         }
       ]
@@ -124,43 +172,43 @@
   "prayers": {
     "sign_of_cross": {
       "title": "Sign of the Cross",
-      "text":  "In the name of the Father, and of the Son, and of the Holy Spirit. Amen."
+      "text": "In the name of the Father, and of the Son, and of the Holy Spirit. Amen."
     },
     "opening_invocation": {
       "title": "O God, Come to My Aid",
-      "text":  "O God, come to my aid; O Lord, make haste to help me.\nGlory be to the Father, and to the Son, and to the Holy Spirit, as it was in the beginning, is now, and ever shall be, world without end. Amen."
+      "text": "O God, come to my aid; O Lord, make haste to help me.\nGlory be to the Father, and to the Son, and to the Holy Spirit, as it was in the beginning, is now, and ever shall be, world without end. Amen."
     },
     "glory_be": {
       "title": "Glory Be",
-      "text":  "Glory be to the Father, and to the Son, and to the Holy Spirit. As it was in the beginning, is now, and ever shall be, world without end. Amen."
+      "text": "Glory be to the Father, and to the Son, and to the Holy Spirit. As it was in the beginning, is now, and ever shall be, world without end. Amen."
     },
     "our_father": {
       "title": "Our Father",
-      "text":  "Our Father, who art in heaven, hallowed be thy name; thy kingdom come; thy will be done on earth as it is in heaven. Give us this day our daily bread; and forgive us our trespasses as we forgive those who trespass against us; and lead us not into temptation, but deliver us from evil. Amen."
+      "text": "Our Father, who art in heaven, hallowed be thy name; thy kingdom come; thy will be done on earth as it is in heaven. Give us this day our daily bread; and forgive us our trespasses as we forgive those who trespass against us; and lead us not into temptation, but deliver us from evil. Amen."
     },
     "hail_mary": {
       "title": "Hail Mary",
-      "text":  "Hail, Mary, full of grace, the Lord is with you; blessed are you among women, and blessed is the fruit of your womb, Jesus. Holy Mary, Mother of God, pray for us sinners now and at the hour of our death. Amen."
+      "text": "Hail, Mary, full of grace, the Lord is with you; blessed are you among women, and blessed is the fruit of your womb, Jesus. Holy Mary, Mother of God, pray for us sinners now and at the hour of our death. Amen."
     },
     "fatima": {
       "title": "Fatima Prayer",
-      "text":  "O my Jesus, forgive us our sins, save us from the fires of hell, and lead all souls to heaven, especially those most in need of Thy mercy."
+      "text": "O my Jesus, forgive us our sins, save us from the fires of hell, and lead all souls to heaven, especially those most in need of Thy mercy."
     },
     "hail_holy_queen": {
       "title": "Hail Holy Queen",
-      "text":  "Hail, holy Queen, mother of mercy, our life, our sweetness, and our hope. To you we cry, poor banished children of Eve; to you we send up our sighs, mourning and weeping in this valley of tears. Turn, then, most gracious advocate, your eyes of mercy toward us; and after this, our exile, show unto us the blessed fruit of your womb, Jesus. O clement, O loving, O sweet Virgin Mary. Pray for us, O holy Mother of God. That we may be made worthy of the promises of Christ."
+      "text": "Hail, holy Queen, mother of mercy, our life, our sweetness, and our hope. To you we cry, poor banished children of Eve; to you we send up our sighs, mourning and weeping in this valley of tears. Turn, then, most gracious advocate, your eyes of mercy toward us; and after this, our exile, show unto us the blessed fruit of your womb, Jesus. O clement, O loving, O sweet Virgin Mary. Pray for us, O holy Mother of God. That we may be made worthy of the promises of Christ."
     },
     "closing_dialogue": {
       "title": "Closing Dialogue",
-      "text":  "V. Pray for us, O holy Mother of God.\nR. That we may be made worthy of the promises of Christ.\n\nLet us pray: O God, whose Only Begotten Son, by his life, Death, and Resurrection, has purchased for us the rewards of eternal life, grant, we beseech thee, that while meditating on these mysteries of the most holy Rosary of the Blessed Virgin Mary, we may imitate what they contain and obtain what they promise, through the same Christ our Lord. Amen."
+      "text": "V. Pray for us, O holy Mother of God.\nR. That we may be made worthy of the promises of Christ.\n\nLet us pray: O God, whose Only Begotten Son, by his life, Death, and Resurrection, has purchased for us the rewards of eternal life, grant, we beseech thee, that while meditating on these mysteries of the most holy Rosary of the Blessed Virgin Mary, we may imitate what they contain and obtain what they promise, through the same Christ our Lord. Amen."
     },
     "litany_of_loreto": {
       "title": "Litany of Loreto",
-      "text":  "Lord, have mercy. Christ, have mercy. Lord, have mercy.\nGod the Father of heaven, have mercy on us.\nGod the Son, Redeemer of the world, have mercy on us.\nGod the Holy Spirit, have mercy on us.\nHoly Trinity, one God, have mercy on us.\nHoly Mary, pray for us.\nHoly Mother of God, pray for us.\nHoly Virgin of virgins, pray for us.\nMother of Christ, pray for us.\nMother of divine grace, pray for us.\nMother most pure, pray for us.\nMother most chaste, pray for us.\nMother inviolate, pray for us.\nMother undefiled, pray for us.\nMother most amiable, pray for us.\nMother most admirable, pray for us.\nMother of good counsel, pray for us.\nMother of our Creator, pray for us.\nMother of our Savior, pray for us.\nVirgin most prudent, pray for us.\nVirgin most venerable, pray for us.\nVirgin most renowned, pray for us.\nVirgin most powerful, pray for us.\nVirgin most merciful, pray for us.\nVirgin most faithful, pray for us.\nMirror of justice, pray for us.\nSeat of wisdom, pray for us.\nCause of our joy, pray for us.\nSpiritual vessel, pray for us.\nVessel of honor, pray for us.\nSingular vessel of devotion, pray for us.\nMystical rose, pray for us.\nTower of David, pray for us.\nTower of ivory, pray for us.\nHouse of gold, pray for us.\nArk of the covenant, pray for us.\nGate of heaven, pray for us.\nMorning star, pray for us.\nHealth of the sick, pray for us.\nRefuge of sinners, pray for us.\nComforter of the afflicted, pray for us.\nHelp of Christians, pray for us.\nQueen of angels, pray for us.\nQueen of patriarchs, pray for us.\nQueen of prophets, pray for us.\nQueen of apostles, pray for us.\nQueen of martyrs, pray for us.\nQueen of confessors, pray for us.\nQueen of virgins, pray for us.\nQueen of all saints, pray for us.\nQueen conceived without original sin, pray for us.\nQueen assumed into heaven, pray for us.\nQueen of the most holy Rosary, pray for us.\nQueen of peace, pray for us.\nLamb of God, who takest away the sins of the world, spare us, O Lord.\nLamb of God, who takest away the sins of the world, graciously hear us, O Lord.\nLamb of God, who takest away the sins of the world, have mercy on us.\nV. Pray for us, O holy Mother of God.\nR. That we may be made worthy of the promises of Christ.\nGrant, O Lord God, we beseech Thee, that we Thy servants may rejoice in continual health of mind and body; and, through the glorious intercession of Blessed Mary ever Virgin, may be freed from present sorrow, and enjoy eternal gladness. Through Christ our Lord. Amen."
+      "text": "Lord, have mercy. Christ, have mercy. Lord, have mercy.\nGod the Father of heaven, have mercy on us.\nGod the Son, Redeemer of the world, have mercy on us.\nGod the Holy Spirit, have mercy on us.\nHoly Trinity, one God, have mercy on us.\nHoly Mary, pray for us.\nHoly Mother of God, pray for us.\nHoly Virgin of virgins, pray for us.\nMother of Christ, pray for us.\nMother of divine grace, pray for us.\nMother most pure, pray for us.\nMother most chaste, pray for us.\nMother inviolate, pray for us.\nMother undefiled, pray for us.\nMother most amiable, pray for us.\nMother most admirable, pray for us.\nMother of good counsel, pray for us.\nMother of our Creator, pray for us.\nMother of our Savior, pray for us.\nVirgin most prudent, pray for us.\nVirgin most venerable, pray for us.\nVirgin most renowned, pray for us.\nVirgin most powerful, pray for us.\nVirgin most merciful, pray for us.\nVirgin most faithful, pray for us.\nMirror of justice, pray for us.\nSeat of wisdom, pray for us.\nCause of our joy, pray for us.\nSpiritual vessel, pray for us.\nVessel of honor, pray for us.\nSingular vessel of devotion, pray for us.\nMystical rose, pray for us.\nTower of David, pray for us.\nTower of ivory, pray for us.\nHouse of gold, pray for us.\nArk of the covenant, pray for us.\nGate of heaven, pray for us.\nMorning star, pray for us.\nHealth of the sick, pray for us.\nRefuge of sinners, pray for us.\nComforter of the afflicted, pray for us.\nHelp of Christians, pray for us.\nQueen of angels, pray for us.\nQueen of patriarchs, pray for us.\nQueen of prophets, pray for us.\nQueen of apostles, pray for us.\nQueen of martyrs, pray for us.\nQueen of confessors, pray for us.\nQueen of virgins, pray for us.\nQueen of all saints, pray for us.\nQueen conceived without original sin, pray for us.\nQueen assumed into heaven, pray for us.\nQueen of the most holy Rosary, pray for us.\nQueen of peace, pray for us.\nLamb of God, who takest away the sins of the world, spare us, O Lord.\nLamb of God, who takest away the sins of the world, graciously hear us, O Lord.\nLamb of God, who takest away the sins of the world, have mercy on us.\nV. Pray for us, O holy Mother of God.\nR. That we may be made worthy of the promises of Christ.\nGrant, O Lord God, we beseech Thee, that we Thy servants may rejoice in continual health of mind and body; and, through the glorious intercession of Blessed Mary ever Virgin, may be freed from present sorrow, and enjoy eternal gladness. Through Christ our Lord. Amen."
     },
     "apostles_creed": {
       "title": "Apostles' Creed",
-      "text":  "I believe in God, the Father almighty, Creator of heaven and earth, and in Jesus Christ, His only Son, our Lord, who was conceived by the Holy Spirit, born of the Virgin Mary, suffered under Pontius Pilate, was crucified, died and was buried; He descended into hell; on the third day He rose again from the dead; He ascended into heaven, and is seated at the right hand of God the Father almighty; from there He will come to judge the living and the dead. I believe in the Holy Spirit, the holy catholic Church, the communion of saints, the forgiveness of sins, the resurrection of the body, and life everlasting. Amen."
+      "text": "I believe in God, the Father almighty, Creator of heaven and earth, and in Jesus Christ, His only Son, our Lord, who was conceived by the Holy Spirit, born of the Virgin Mary, suffered under Pontius Pilate, was crucified, died and was buried; He descended into hell; on the third day He rose again from the dead; He ascended into heaven, and is seated at the right hand of God the Father almighty; from there He will come to judge the living and the dead. I believe in the Holy Spirit, the holy catholic Church, the communion of saints, the forgiveness of sins, the resurrection of the body, and life everlasting. Amen."
     }
   },
   "extra_prayers": []

@@ -1,0 +1,215 @@
+{
+  "metadata": {
+    "language_code": "es",
+    "language_name": "Spanish",
+    "version": 1
+  },
+  "ui": {
+    "introduction": "Introducción",
+    "conclusion": "Conclusión",
+    "pause_reflection": "Pausa para meditar",
+    "resume": "Continuar",
+    "today_mystery": "Misterio de hoy",
+    "rosary": "Rosario",
+    "prayer_drawer": "Oraciones",
+    "all_rosary_prayers": "Todas las oraciones",
+    "days": [
+      "Dom",
+      "Lun",
+      "Mar",
+      "Mié",
+      "Jue",
+      "Vie",
+      "Sáb"
+    ],
+    "daily_readings": "Lecturas del Día",
+    "settings": "Ajustes",
+    "jump_to": "Ir a",
+    "rosary_complete": "Rosario completado\n\nGloria al Padre",
+    "praying": "Oración",
+    "choose_day": "Elegir Día",
+    "today": "Hoy",
+    "reading_1": "1ª Lectura",
+    "reading_psalm": "Salmo",
+    "reading_2": "2ª Lectura",
+    "reading_ga": "Aclamación",
+    "reading_gospel": "Evangelio",
+    "settings_appearance": "Apariencia",
+    "settings_about": "Acerca de",
+    "settings_appearance_sub": "Idioma, tema, tamaño",
+    "settings_praying_sub": "Avance, vibración...",
+    "settings_version": "Versión",
+    "settings_language": "Idioma",
+    "settings_theme": "Tema",
+    "settings_text_size": "Tamaño de Texto",
+    "settings_beads": "Cuentas",
+    "theme_dark": "Oscuro",
+    "theme_light": "Claro",
+    "theme_color": "Color",
+    "font_small": "Pequeño",
+    "font_medium": "Mediano",
+    "font_large": "Grande",
+    "settings_auto_advance": "Avance Auto",
+    "value_off": "Apagado",
+    "value_on": "Encendido",
+    "auto_next": "Siguiente",
+    "auto_next_open": "Sig.+Abrir",
+    "settings_fatima": "Oración Fátima",
+    "settings_vibration": "Vibración",
+    "vib_low": "Baja",
+    "vib_high": "Alta",
+    "settings_rosary_mode": "Modo Rosario",
+    "mode_traditional": "Tradicional",
+    "mode_complete": "Completo",
+    "settings_dark_praying": "Oración Oscura"
+  },
+  "mysteries": {
+    "joyful": {
+      "name": "Misterios Gozosos",
+      "short": "Gozosos",
+      "mysteries": [
+        {
+          "name": "La Anunciación",
+          "intro": "El ángel Gabriel es enviado por Dios a Nazaret, a una virgen desposada con José, de nombre María, para anunciarle que será la Madre del Hijo de Dios.\n- Lc 1,26-38"
+        },
+        {
+          "name": "La Visitación",
+          "intro": "María va a visitar a su prima Isabel; al oír su saludo, Isabel es llena del Espíritu Santo y el niño salta de gozo en su seno.\n- Lc 1,39-45"
+        },
+        {
+          "name": "El Nacimiento de Jesús",
+          "intro": "Mientras estaban en Belén, se cumplieron los días del parto y María dio a luz a su hijo primogénito, lo envolvió en pañales y lo acostó en un pesebre.\n- Lc 2,1-7"
+        },
+        {
+          "name": "La Presentación en el Templo",
+          "intro": "Cuando se cumplieron los días de la purificación, llevaron al Niño a Jerusalén para presentarlo al Señor, como está escrito en la ley.\n- Lc 2,22-38"
+        },
+        {
+          "name": "El Niño Jesús hallado en el Templo",
+          "intro": "Después de tres días lo encontraron en el templo, sentado en medio de los maestros, escuchándolos y haciéndoles preguntas.\n- Lc 2,41-51"
+        }
+      ]
+    },
+    "sorrowful": {
+      "name": "Misterios Dolorosos",
+      "short": "Dolorosos",
+      "mysteries": [
+        {
+          "name": "La Agonía en el Huerto",
+          "intro": "Padre, si quieres, aparta de mí este cáliz; pero no se haga mi voluntad, sino la tuya. Y le apareció un ángel del cielo que lo confortaba.\n- Lc 22,39-46"
+        },
+        {
+          "name": "La Flagelación",
+          "intro": "Entonces Pilato tomó a Jesús y mandó azotarlo.\n- Jn 19,1"
+        },
+        {
+          "name": "La Coronación de Espinas",
+          "intro": "Trenzaron una corona de espinas, se la pusieron en la cabeza, y le rendían homenaje burlón diciendo: Salve, rey de los judíos.\n- Mt 27,27-30"
+        },
+        {
+          "name": "Jesús con la Cruz a cuestas",
+          "intro": "Cargando su cruz salió hacia el lugar llamado de la Calavera, que en hebreo se dice Gólgota.\n- Jn 19,17"
+        },
+        {
+          "name": "La Crucifixión y Muerte de Jesús",
+          "intro": "Y Jesús, dando un fuerte grito, expiró. Había ya sobre la tierra oscuridad desde el mediodía hasta las tres de la tarde.\n- Mc 15,33-37"
+        }
+      ]
+    },
+    "glorious": {
+      "name": "Misterios Gloriosos",
+      "short": "Gloriosos",
+      "mysteries": [
+        {
+          "name": "La Resurrección",
+          "intro": "No está aquí, ha resucitado, tal como lo había dicho. Venid, ved el lugar donde estaba.\n- Mt 28,5-6"
+        },
+        {
+          "name": "La Ascensión",
+          "intro": "Y mientras los bendecía, se separó de ellos y fue llevado al cielo. Ellos, tras adorarlo, se volvieron a Jerusalén con gran gozo.\n- Lc 24,50-52"
+        },
+        {
+          "name": "La Venida del Espíritu Santo",
+          "intro": "Al llegar el día de Pentecostés, todos se llenaron del Espíritu Santo y comenzaron a hablar en otras lenguas.\n- Hch 2,1-4"
+        },
+        {
+          "name": "La Asunción de María",
+          "intro": "Una gran señal apareció en el cielo: una mujer vestida de sol, con la luna bajo sus pies y una corona de doce estrellas sobre su cabeza.\n- Ap 12,1"
+        },
+        {
+          "name": "La Coronación de María",
+          "intro": "El Señor te ha exaltado sobre todas las mujeres, y bendito sea el Señor, que te ha coronado, Reina del cielo y de la tierra.\n- Jdt 13,18"
+        }
+      ]
+    },
+    "luminous": {
+      "name": "Misterios Luminosos",
+      "short": "Luminosos",
+      "mysteries": [
+        {
+          "name": "El Bautismo en el Jordán",
+          "intro": "Se abrieron los cielos y vio al Espíritu de Dios bajar como una paloma y venir sobre él. Y una voz desde el cielo decía: Este es mi Hijo amado, en quien me complazco.\n- Mt 3,16-17"
+        },
+        {
+          "name": "Las Bodas de Caná",
+          "intro": "Como faltó el vino, la madre de Jesús le dijo: No tienen vino. Su madre dijo a los sirvientes: Haced lo que él os diga.\n- Jn 2,3-5"
+        },
+        {
+          "name": "El Anuncio del Reino de Dios",
+          "intro": "El tiempo se ha cumplido y el reino de Dios está cerca; convertíos y creed en la buena noticia.\n- Mc 1,15"
+        },
+        {
+          "name": "La Transfiguración",
+          "intro": "Su rostro se puso resplandeciente como el sol y sus vestidos se volvieron blancos como la luz. Una voz desde la nube decía: Este es mi Hijo amado, escuchadlo.\n- Mt 17,1-5"
+        },
+        {
+          "name": "La Institución de la Eucaristía",
+          "intro": "Tomó pan, dio gracias, lo partió y se lo dio diciendo: Esto es mi cuerpo, que se entrega por vosotros; haced esto en memoria mía.\n- Lc 22,19"
+        }
+      ]
+    }
+  },
+  "prayers": {
+    "sign_of_cross": {
+      "title": "Señal de la Cruz",
+      "text": "En el nombre del Padre, y del Hijo, y del Espíritu Santo. Amén."
+    },
+    "opening_invocation": {
+      "title": "Invocación Inicial",
+      "text": "Dios mío, ven en mi auxilio. Señor, date prisa en socorrerme.\nGloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén."
+    },
+    "glory_be": {
+      "title": "Gloria al Padre",
+      "text": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén."
+    },
+    "our_father": {
+      "title": "Padre Nuestro",
+      "text": "Padre nuestro, que estás en el cielo, santificado sea tu Nombre; venga a nosotros tu reino; hágase tu voluntad en la tierra como en el cielo. Danos hoy nuestro pan de cada día; perdona nuestras ofensas, como también nosotros perdonamos a los que nos ofenden; no nos dejes caer en la tentación, y líbranos del mal. Amén."
+    },
+    "hail_mary": {
+      "title": "Ave María",
+      "text": "Dios te salve, María, llena eres de gracia, el Señor es contigo; bendita tú eres entre todas las mujeres, y bendito es el fruto de tu vientre, Jesús. Santa María, Madre de Dios, ruega por nosotros, pecadores, ahora y en la hora de nuestra muerte. Amén."
+    },
+    "fatima": {
+      "title": "Oración de Fátima",
+      "text": "Oh Jesús mío, perdona nuestros pecados, líbranos del fuego del infierno, lleva al cielo a todas las almas, especialmente a las más necesitadas de tu misericordia."
+    },
+    "hail_holy_queen": {
+      "title": "Salve Regina",
+      "text": "Dios te salve, Reina y Madre de misericordia, vida, dulzura y esperanza nuestra; Dios te salve. A ti llamamos los desterrados hijos de Eva; a ti suspiramos, gimiendo y llorando en este valle de lágrimas. Ea, pues, Señora, abogada nuestra, vuelve a nosotros esos tus ojos misericordiosos; y después de este destierro, muéstranos a Jesús, fruto bendito de tu vientre. Oh clementísima, oh piadosa, oh dulce siempre Virgen María.\nRuega por nosotros, Santa Madre de Dios, para que seamos dignos de alcanzar las promesas de Nuestro Señor Jesucristo."
+    },
+    "closing_dialogue": {
+      "title": "Oración Final",
+      "text": "V. Ruega por nosotros, Santa Madre de Dios.\nR. Para que seamos dignos de alcanzar las promesas de Nuestro Señor Jesucristo.\n\nOremos: Oh Dios, cuyo Unigénito Hijo nos alcanzó, con su vida, muerte y resurrección, los premios de la salvación eterna, concédenos, te suplicamos, que meditando estos misterios del Santísimo Rosario de la Virgen María, imitemos lo que contienen y alcancemos lo que prometen. Por el mismo Cristo, Nuestro Señor. Amén."
+    },
+    "litany_of_loreto": {
+      "title": "Letanías Lauretanas",
+      "text": "Señor, ten piedad. Cristo, ten piedad. Señor, ten piedad.\nCristo, óyenos. Cristo, escúchanos.\nDios, Padre celestial, ten piedad de nosotros.\nDios Hijo, Redentor del mundo, ten piedad de nosotros.\nDios Espíritu Santo, ten piedad de nosotros.\nSantísima Trinidad, un solo Dios, ten piedad de nosotros.\nSanta María, ruega por nosotros.\nSanta Madre de Dios, ruega por nosotros.\nSanta Virgen de las vírgenes, ruega por nosotros.\nMadre de Cristo, ruega por nosotros.\nMadre de la Iglesia, ruega por nosotros.\nMadre de la divina gracia, ruega por nosotros.\nMadre purísima, ruega por nosotros.\nMadre castísima, ruega por nosotros.\nMadre siempre virgen, ruega por nosotros.\nMadre inmaculada, ruega por nosotros.\nMadre amable, ruega por nosotros.\nMadre admirable, ruega por nosotros.\nMadre del buen consejo, ruega por nosotros.\nMadre del Creador, ruega por nosotros.\nMadre del Salvador, ruega por nosotros.\nVirgen prudentísima, ruega por nosotros.\nVirgen digna de veneración, ruega por nosotros.\nVirgen digna de alabanza, ruega por nosotros.\nVirgen poderosa, ruega por nosotros.\nVirgen clemente, ruega por nosotros.\nVirgen fiel, ruega por nosotros.\nEspejo de justicia, ruega por nosotros.\nTrono de la sabiduría, ruega por nosotros.\nCausa de nuestra alegría, ruega por nosotros.\nVaso espiritual, ruega por nosotros.\nVaso digno de honor, ruega por nosotros.\nVaso insigne de devoción, ruega por nosotros.\nRosa mística, ruega por nosotros.\nTorre de David, ruega por nosotros.\nTorre de marfil, ruega por nosotros.\nCasa de oro, ruega por nosotros.\nArca de la alianza, ruega por nosotros.\nPuerta del cielo, ruega por nosotros.\nEstrella de la mañana, ruega por nosotros.\nSalud de los enfermos, ruega por nosotros.\nRefugio de los pecadores, ruega por nosotros.\nConsuelo de los afligidos, ruega por nosotros.\nAuxilio de los cristianos, ruega por nosotros.\nReina de los ángeles, ruega por nosotros.\nReina de los patriarcas, ruega por nosotros.\nReina de los profetas, ruega por nosotros.\nReina de los apóstoles, ruega por nosotros.\nReina de los mártires, ruega por nosotros.\nReina de los confesores, ruega por nosotros.\nReina de las vírgenes, ruega por nosotros.\nReina de todos los santos, ruega por nosotros.\nReina concebida sin pecado original, ruega por nosotros.\nReina llevada al cielo, ruega por nosotros.\nReina del Santísimo Rosario, ruega por nosotros.\nReina de la paz, ruega por nosotros.\nCordero de Dios, que quitas el pecado del mundo, perdónanos, Señor.\nCordero de Dios, que quitas el pecado del mundo, escúchanos, Señor.\nCordero de Dios, que quitas el pecado del mundo, ten piedad de nosotros.\nV. Ruega por nosotros, Santa Madre de Dios.\nR. Para que seamos dignos de alcanzar las promesas de Nuestro Señor Jesucristo.\nOremos: Concédenos, Señor Dios nuestro, gozar de continua salud de alma y cuerpo, y por la gloriosa intercesión de la Bienaventurada siempre Virgen María, líbranos de las tristezas de esta vida y llévanos a la alegría eterna. Por Jesucristo Nuestro Señor. Amén."
+    },
+    "apostles_creed": {
+      "title": "Credo de los Apóstoles",
+      "text": "Creo en Dios, Padre todopoderoso, Creador del cielo y de la tierra. Creo en Jesucristo, su único Hijo, Nuestro Señor, que fue concebido por obra y gracia del Espíritu Santo, nació de Santa María Virgen, padeció bajo el poder de Poncio Pilato, fue crucificado, muerto y sepultado, descendió a los infiernos, al tercer día resucitó de entre los muertos, subió a los cielos y está sentado a la derecha de Dios, Padre todopoderoso. Desde allí ha de venir a juzgar a vivos y muertos. Creo en el Espíritu Santo, la santa Iglesia católica, la comunión de los santos, el perdón de los pecados, la resurrección de la carne y la vida eterna. Amén."
+    }
+  },
+  "extra_prayers": []
+}

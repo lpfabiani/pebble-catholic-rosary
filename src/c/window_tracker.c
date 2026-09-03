@@ -381,6 +381,10 @@ static void complete_window_load(Window *window) {
   GRect bounds = layer_get_bounds(root);
   window_set_background_color(window, GColorBlack);
 
+  static char s_complete_text[80];
+  snprintf(s_complete_text, sizeof(s_complete_text), "\n\n\n%s",
+           lang_chrome_rosary_complete());
+
   s_complete_label = text_layer_create(bounds);
   text_layer_set_background_color(s_complete_label, GColorClear);
   text_layer_set_text_color(s_complete_label, GColorWhite);
@@ -388,8 +392,7 @@ static void complete_window_load(Window *window) {
     fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD));
   text_layer_set_text_alignment(s_complete_label, GTextAlignmentCenter);
   text_layer_set_overflow_mode(s_complete_label, GTextOverflowModeWordWrap);
-  text_layer_set_text(s_complete_label,
-    "\n\n\nRosary complete\n\nGlory be to God");
+  text_layer_set_text(s_complete_label, s_complete_text);
   layer_add_child(root, text_layer_get_layer(s_complete_label));
 
   window_set_click_config_provider(window, complete_click_config);
@@ -448,9 +451,8 @@ static void jump_window_load(Window *window) {
   Layer *root = window_get_root_layer(window);
   GRect bounds = layer_get_bounds(root);
 
-  const char * const *mystery_short = g_mystery_short_names;
   const char *fam = (g_state.mystery < MYSTERY_COUNT)
-                      ? mystery_short[g_state.mystery] : "Mystery";
+                      ? lang_mystery_family_short(g_state.mystery) : "Mystery";
 
   static char s_mystery_titles[5][24];
   for (int m = 0; m < 5; m++) {
@@ -458,16 +460,16 @@ static void jump_window_load(Window *window) {
              "%s %d", fam, m + 1);
   }
 
-  s_jump_items[0] = (SimpleMenuItem){ .title = "Introduction",       .callback = jump_item_selected };
-  s_jump_items[1] = (SimpleMenuItem){ .title = s_mystery_titles[0],  .callback = jump_item_selected };
-  s_jump_items[2] = (SimpleMenuItem){ .title = s_mystery_titles[1],  .callback = jump_item_selected };
-  s_jump_items[3] = (SimpleMenuItem){ .title = s_mystery_titles[2],  .callback = jump_item_selected };
-  s_jump_items[4] = (SimpleMenuItem){ .title = s_mystery_titles[3],  .callback = jump_item_selected };
-  s_jump_items[5] = (SimpleMenuItem){ .title = s_mystery_titles[4],  .callback = jump_item_selected };
-  s_jump_items[6] = (SimpleMenuItem){ .title = "Closing",            .callback = jump_item_selected };
+  s_jump_items[0] = (SimpleMenuItem){ .title = lang_ui_introduction(), .callback = jump_item_selected };
+  s_jump_items[1] = (SimpleMenuItem){ .title = s_mystery_titles[0],    .callback = jump_item_selected };
+  s_jump_items[2] = (SimpleMenuItem){ .title = s_mystery_titles[1],    .callback = jump_item_selected };
+  s_jump_items[3] = (SimpleMenuItem){ .title = s_mystery_titles[2],    .callback = jump_item_selected };
+  s_jump_items[4] = (SimpleMenuItem){ .title = s_mystery_titles[3],    .callback = jump_item_selected };
+  s_jump_items[5] = (SimpleMenuItem){ .title = s_mystery_titles[4],    .callback = jump_item_selected };
+  s_jump_items[6] = (SimpleMenuItem){ .title = lang_ui_conclusion(),   .callback = jump_item_selected };
 
   s_jump_section[0] = (SimpleMenuSection){
-    .title     = "Jump to",
+    .title     = lang_chrome_jump_to(),
     .items     = s_jump_items,
     .num_items = JUMP_ITEMS,
   };
